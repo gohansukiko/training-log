@@ -1,0 +1,1318 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>筋トレ記録</title>
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="筋トレ記録">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+:root{--bg:#fff;--card:#fff;--fill:#f2f2f7;--text:#111;--sub:#6e6e73;--accent:#ff6b00;--soft:#fff0e5;--line:#e8e8ed}
+@media (prefers-color-scheme: dark){:root:not([data-theme=light]){--bg:#000;--card:#1c1c1e;--fill:#2c2c2e;--text:#f2f2f7;--sub:#98989f;--soft:#3a2312;--line:#38383a}}
+:root[data-theme=dark]{--bg:#000;--card:#1c1c1e;--fill:#2c2c2e;--text:#f2f2f7;--sub:#98989f;--soft:#3a2312;--line:#38383a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{position:relative;max-width:430px;height:100%;margin:0 auto;overflow:hidden;user-select:none;-webkit-user-select:none}
+#logbody{transition:transform .2s,opacity .2s}
+.view{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);transition:transform .34s cubic-bezier(.2,.8,.2,1);padding:0 16px 90px}
+.push{transform:translateX(100%);box-shadow:-10px 0 30px rgba(0,0,0,.15)}
+.push.on{transform:none}
+.push:not(.on):not(.drag){box-shadow:none}
+#v-home.under{transform:translateX(-25%)}
+.drag{transition:none!important}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.muted{color:var(--sub);font-size:13px}
+.empty{color:var(--sub);font-size:14px}
+.lt{background:none!important;box-shadow:inset 0 0 0 1.5px currentColor}
+#app{padding-top:env(safe-area-inset-top)}
+#v-home{padding-bottom:calc(16px + env(safe-area-inset-bottom))!important}
+.view,.sheet,.toast{margin-top:env(safe-area-inset-top)}
+.topbar{gap:8px}
+</style></head><body><div id="app">
+
+<style>
+#v-home{display:flex;flex-direction:column;padding-bottom:16px}
+.mhead{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;padding:2px 0 2px}
+.mhead h1{font-size:20px;margin:0;text-align:center;cursor:pointer}
+.mhead button{height:44px;font-size:28px;line-height:1;color:var(--accent)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:18px repeat(6,40px);text-align:center}
+.cal .h{font-size:11px;color:var(--sub);align-self:end}
+.cal .h:nth-child(6){color:#2f7cf6}.cal .h:nth-child(7){color:#ff3b30}
+.cal button{display:flex;flex-direction:column;align-items:center;gap:2px;height:40px;padding-top:1px}
+.cal .num{position:relative;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;font-variant-numeric:tabular-nums}
+.cal .has .num{font-weight:700}
+.cal .today .num{font-weight:900;font-size:19px}
+.cal .today .num b{position:relative;font-variant-numeric:proportional-nums}
+.cal .today .num b::after{content:"";position:absolute;left:-7px;right:-7px;bottom:-5px;height:3px;border-radius:2px;background:currentColor}
+.cal .today.has .num b::after{display:none}
+.cal .fut{opacity:.4}
+.cal .dots{display:flex;gap:3px;height:6px}
+.cal .dots i{width:6px;height:6px;border-radius:50%}
+.cal .dots i.ltd{width:7px;height:7px;margin-top:-.5px;background:color-mix(in srgb,var(--c) 22%,var(--bg));box-shadow:inset 0 0 0 1.5px var(--c)}
+.in-l{animation:inl .25s ease}.in-r{animation:inr .25s ease}
+@keyframes inl{from{transform:translateX(40px);opacity:0}}@keyframes inr{from{transform:translateX(-40px);opacity:0}}
+.calfoot{position:relative;display:flex;justify-content:center;margin:-6px 0 18px}
+.legend{display:flex;justify-content:center;align-items:center;gap:14px;font-size:12px;color:var(--sub);padding:6px 10px;border-radius:14px}
+/* コピーのボタン（枠線の札） */
+.cpy{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:30px;padding:0 10px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line);font-size:12px;font-weight:700;color:var(--text)}
+.cpy svg{width:14px;height:14px}
+.cpy:active{transform:scale(.95)}
+.topbar{display:flex;justify-content:flex-end;padding-top:10px}
+.legend:active{background:var(--fill)}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.legend svg{width:12px;height:12px;margin-left:-6px}
+.tiles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.tile{border-radius:16px;padding:12px 14px;min-height:72px;display:flex;align-items:center;justify-content:center;gap:10px;transition:transform .12s}
+.tile:active{transform:scale(.97)}
+.tile .ic{width:28px;height:28px;flex:none}
+.tile .t{font-size:26px;font-weight:800;letter-spacing:.02em}
+.t-rec{background:var(--accent);color:#fff}
+.t-tr{background:var(--fill)}
+.t-tr .ic{color:var(--accent)}
+.art{flex:1;min-height:110px;margin-top:12px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20320%20120%22%3E%3Cg%20fill%3D%22%23888%22%3E%3Crect%20x%3D%2210%22%20y%3D%2255%22%20width%3D%22300%22%20height%3D%2210%22%20rx%3D%225%22/%3E%3Crect%20x%3D%2274%22%20y%3D%2214%22%20width%3D%2220%22%20height%3D%2292%22%20rx%3D%227%22/%3E%3Crect%20x%3D%2250%22%20y%3D%2226%22%20width%3D%2218%22%20height%3D%2268%22%20rx%3D%227%22/%3E%3Crect%20x%3D%2230%22%20y%3D%2240%22%20width%3D%2214%22%20height%3D%2240%22%20rx%3D%226%22/%3E%3Cg%20transform%3D%22translate%28320%200%29%20scale%28-1%201%29%22%3E%3Crect%20x%3D%2274%22%20y%3D%2214%22%20width%3D%2220%22%20height%3D%2292%22%20rx%3D%227%22/%3E%3Crect%20x%3D%2250%22%20y%3D%2226%22%20width%3D%2218%22%20height%3D%2268%22%20rx%3D%227%22/%3E%3Crect%20x%3D%2230%22%20y%3D%2240%22%20width%3D%2214%22%20height%3D%2240%22%20rx%3D%226%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat;opacity:.14}
+</style>
+<section class="view" id="v-home">
+  <div class="topbar"><button class="cpy" data-a="datamenu">データ</button><button class="cpy" data-a="cpmonth" aria-label="この月の記録をコピー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>コピー</button></div>
+  <div class="mhead"><button data-a="mprev" aria-label="前の月">‹</button><h1 id="mtitle" data-a="mtoday"></h1><button data-a="mnext" aria-label="次の月">›</button></div>
+  <div class="cal" id="cal"></div>
+  <div class="calfoot"><button class="legend" id="legend" data-a="colors" aria-label="色の設定"></button></div>
+  <div class="tiles">
+    <button class="tile t-tr" data-a="open" data-v="trend"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18l5-6 4 3 8-9"/></svg><span class="t">推移</span></button>
+    <button class="tile t-rec" data-a="open" data-v="log"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="t">記録</span></button>
+  </div>
+  
+  <div class="art" aria-hidden="true"></div>
+</section>
+
+<style>
+.nav{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;margin:0 -16px 10px;padding:6px 8px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.nav button{height:44px;font-size:34px;line-height:1;color:var(--accent)}
+.nav .ttl{text-align:center}.nav b{font-size:17px;display:block}.nav small{font-size:12px;color:var(--sub)}
+.ptabs{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 10px;padding:2px 16px 4px;scrollbar-width:none}
+.ptabs::-webkit-scrollbar{display:none}
+.ptab{flex:1 0 92px;height:46px;border-radius:14px;background:var(--fill);font-size:17px;font-weight:800;color:var(--sub);transition:background .15s}
+.ptab.on{background:var(--pc);color:#fff}
+.ptab.add{flex:none;width:46px;font-size:22px;color:var(--accent)}
+.hscroll{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 12px;padding:2px 16px 4px;scrollbar-width:none}
+.hscroll::-webkit-scrollbar{display:none}
+.chip{flex:none;height:38px;padding:0 16px;border-radius:19px;background:var(--fill);font-size:15px;font-weight:600}
+.chip.on{background:var(--accent);color:#fff}
+.chip.add{color:var(--accent);padding:0 14px}
+/* 長押しで編集（並べ替え・削除）。ほかの場所をタップすると終わる */
+.ptab,.chip{position:relative;-webkit-touch-callout:none}
+.editing > [data-i]{animation:jig .28s ease-in-out infinite alternate}
+.editing > .chip[data-i]{padding-left:34px}
+.editing > .ptab[data-i]{padding-left:22px}
+@keyframes jig{from{transform:rotate(-1.5deg)}to{transform:rotate(1.5deg)}}
+.x{display:none;position:absolute;left:8px;top:50%;width:20px;height:20px;margin-top:-10px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:11px;font-weight:800;line-height:20px;text-align:center}
+.editing .x{display:block}
+.dragmode > [data-i]{animation:none!important;transition:transform .18s ease}
+.dragging{animation:none!important;z-index:3;box-shadow:0 8px 20px rgba(0,0,0,.22);transition:none}
+.go.danger{background:#ff3b30}
+.mvparts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.mvparts button{height:40px;padding:0 18px;border-radius:12px;background:var(--pc);color:#fff;font-size:15px;font-weight:800}
+.go.ghost{background:var(--fill);color:var(--text);margin-top:8px}
+.addrow{display:flex;gap:8px;margin:-4px 0 12px}
+.addrow input{flex:1;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+.addrow button{padding:0 18px;border-radius:12px;background:var(--accent);color:#fff;font-weight:700}
+.addcardio{display:block;margin:-6px 0 12px;padding:6px 4px;font-size:14px;font-weight:700;color:#00a6a6}
+.exhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.ltc{flex:none;height:32px;padding:0 16px;border-radius:16px;font-size:14px;font-weight:800;background:color-mix(in srgb,#22b35e 14%,var(--bg));color:#22b35e;opacity:.5;transition:.15s}
+.ltc.on{background:#22b35e;color:#fff;opacity:1}
+.exname{font-size:22px;font-weight:800}
+.ref{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px 10px;align-items:baseline;font-size:14px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.ref .rl{color:var(--sub);font-size:13px}
+.ref .pv{display:flex;flex-wrap:wrap;align-items:flex-end;gap:5px}
+.ref .pv > span{position:relative;font-size:13px;font-weight:600;background:var(--fill);border-radius:6px;padding:1px 6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* Maxの札：左上に王冠を斜めに被せる */
+.crown{position:absolute;left:-8px;top:-10px;width:15px;height:15px;color:#f2b705;transform:rotate(-25deg);filter:drop-shadow(0 1px 1px rgba(0,0,0,.15))}
+.trashlink{display:block;margin:18px auto 0;font-size:13px;color:var(--sub);padding:8px 12px}
+.tlist{max-height:52vh;overflow-y:auto;margin:0 -4px;padding:0 4px}
+.titem{display:flex;align-items:center;gap:10px;padding:10px 0}
+.titem+.titem{border-top:1px solid var(--line)}
+.titem div{flex:1}
+.titem b{display:block;font-size:15px}
+.titem button{height:34px;padding:0 14px;border-radius:17px;background:var(--fill);font-size:14px;font-weight:700;color:var(--accent)}
+/* 前回の「履歴▾」：札と下をそろえる */
+.ref .more{font-size:12px;font-weight:700;color:var(--accent);padding:0 4px;line-height:1;position:relative;top:-3px}
+.ref .more.mt{padding:0 8px}
+.stp{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;align-items:center;gap:8px;margin:12px 0}
+.stp button{width:56px;height:56px;border-radius:28px;background:var(--soft);color:var(--accent);font-size:28px;font-weight:600;transition:transform .1s}
+.stp button:active{transform:scale(.9)}
+.stp label{display:flex;justify-content:center;align-items:flex-end;gap:3px}
+.stp input{border:0;max-width:100%;background:none;text-align:center;font-size:42px;font-weight:800;font-variant-numeric:tabular-nums;padding:0;-moz-appearance:textfield;outline:none}
+input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none}
+.stp .u{font-size:15px;font-weight:700;color:var(--sub);padding-bottom:7px}
+.go{width:100%;height:56px;border-radius:16px;background:var(--accent);color:#fff;font-size:18px;font-weight:700;margin-top:4px;transition:transform .1s}
+.go:active{transform:scale(.98)}
+.go small{font-size:13px;font-weight:600;opacity:.85;margin-left:8px}
+/* ドロップセット */
+.set.drop{border-top:0!important;overflow:visible}
+.set.drop .set-in{padding:2px 2px 10px}
+.set-in .n{position:relative;z-index:1}
+.set-in .n.dr{z-index:auto;background:none;color:var(--accent);overflow:visible}
+.n.dr::before{content:"";position:absolute;left:9px;bottom:9px;width:17px;height:34px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;border-bottom-left-radius:6px;opacity:.5}
+.n.dr::after{content:"";position:absolute;left:21px;bottom:7.5px;width:5px;height:5px;border-top:2px solid currentColor;border-right:2px solid currentColor;transform:rotate(45deg);opacity:.5}
+:root{--drop:#8e5bd6}
+.card.dmode{box-shadow:inset 0 0 0 2px var(--accent)}
+.exbtn{display:flex;gap:6px;flex:none}
+.ltc.dp{background:color-mix(in srgb,var(--drop) 14%,var(--bg));color:var(--drop)}
+.ltc.dp.on{background:var(--drop);color:#fff}
+.ltc.dp:disabled{opacity:.2}
+/* 有酸素 */
+.ktot{text-align:right;font-size:13px;color:var(--sub);margin:-4px 6px 12px}
+.ktot b{font-size:16px;color:var(--text);margin:0 2px;font-variant-numeric:tabular-nums}
+.legend i.cd,.cal .dots i.cd{border-radius:1.5px;transform:rotate(45deg) scale(.88)}
+.set.tgt .n{background:var(--accent);color:#fff}
+/* 推移の「これまでの記録」と、記録の「前回」の表：ドロップは番号の列に細い直角の線、値は薄い色 */
+.hsets{line-height:20px}
+.hsets em{min-width:18px;text-align:center!important;position:relative}
+.hsets em.dr{color:var(--sub);align-self:stretch;min-height:20px}
+.hsets em.dr::before{content:"";position:absolute;left:8px;bottom:9px;width:9px;height:15px;border-left:1.5px solid currentColor;border-bottom:1.5px solid currentColor;opacity:.6}
+.hsets em.dr2::before{height:23px}
+.hsets span.dr{color:var(--sub)}
+/* 記録の「前回」を開いたときの表 */
+.hsets.pvt{grid-template-columns:auto auto auto;flex-basis:100%;justify-content:start;margin-top:2px}
+.hsets.pvt .pvh{grid-column:1/-1;text-align:left;font-size:12px;color:var(--sub);margin-bottom:2px}
+.hsets.pvt .rm{font-size:12px;color:var(--sub)}
+h3{font-size:13px;color:var(--sub);margin:20px 4px 8px;font-weight:600;display:flex;justify-content:space-between}
+h3 span{font-weight:400}
+h3.hh{align-items:center}
+h3.hh > span{font-weight:600}
+.grp{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:15px;padding-bottom:4px}
+.ltc.sm{height:26px;padding:0 12px;border-radius:13px;font-size:12px}
+.set{position:relative;overflow:hidden}
+.set+.set{border-top:1px solid var(--line)}
+.trash{height:36px;min-width:36px;padding:0 8px;border-radius:10px;color:var(--sub);display:grid;place-items:center;font-size:13px;font-weight:700}
+.trash svg{width:20px;height:20px}
+.trash.confirm{background:#ff3b30;color:#fff;padding:0 12px}
+.set-in{display:flex;align-items:flex-end;gap:12px;padding:10px 2px}
+.set-in[data-a]{cursor:pointer}
+/* 今日のセット：種目名をタップでたたむ */
+.fold{display:flex;align-items:center;gap:6px;font:inherit;font-weight:700;font-size:15px;text-align:left}
+.fold .chev{margin-left:0;color:var(--sub);transform:rotate(90deg)}
+.folded .fold .chev{transform:none}
+.card.folded{padding-bottom:8px!important}   /* たたんだときは種目名の行だけ */
+.set-in[data-a]:active{background:var(--fill);border-radius:8px}
+.set-in .n{flex:none;width:20px;height:20px;margin-bottom:-2px;border-radius:10px;background:var(--soft);color:var(--accent);font-size:11px;font-weight:700;display:grid;place-items:center}
+.set-in b{line-height:1;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.set-in .rmv{margin-left:24px;margin-right:auto;padding-bottom:1px;line-height:1;font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
+.set-in .trash{height:24px;min-width:28px;padding:0 4px;margin-bottom:-3px}
+.set-in .trash.confirm{padding:0 10px}
+</style>
+<section class="view push" id="v-log"></section>
+
+<style>
+.tophd{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+.bigrow{display:flex;align-items:baseline;gap:10px}
+.bigrow .side{font-size:20px;font-weight:700;color:var(--sub)}
+.hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px;padding:11px 2px;font-size:15px;cursor:pointer}
+.hrow+.hrow{border-top:1px solid var(--line)}
+.hlist{margin:0 4px}
+.c-l,.c-rt{display:flex;flex-direction:column;gap:2px}
+.c-rt{text-align:right}
+.c-rt b{font-variant-numeric:tabular-nums}
+.chev{display:inline-block;font-style:normal;font-size:16px;line-height:1;margin-left:6px;transition:transform .2s;vertical-align:-1px}
+.hrow.open .chev{transform:rotate(90deg)}
+.hsets{display:grid;grid-template-columns:auto auto;justify-content:end;gap:3px 12px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
+.hsets span{font-size:14px;font-variant-numeric:tabular-nums;text-align:right}
+.sp{visibility:hidden}
+.hsets em{font-style:normal;color:var(--sub);font-size:12px;text-align:left;align-self:center}
+.segwrap{margin:14px 0 10px}
+.segwrap .seg{margin:0}
+.ssrow{display:flex;justify-content:flex-end;margin-bottom:8px}
+.setsel{position:relative;display:inline-flex;align-items:center}
+/* 表示は選んでいる文字（.sv）と▾だけ。選択肢の長さで位置が変わらないように、select は透明にして上に重ねる */
+.setsel .sv{height:30px;line-height:30px;padding-right:20px;font-size:13px;font-weight:700;color:var(--accent);white-space:nowrap}
+.setsel .ic2{position:absolute;right:0;width:14px;height:14px;pointer-events:none;color:var(--accent)}
+.setsel select{appearance:none;-webkit-appearance:none;position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:none;font:inherit;font-size:13px;font-weight:700;outline:none;cursor:pointer;opacity:0}
+.growth{display:flex;align-items:center;gap:8px;margin-top:8px;min-height:22px}
+#chart text.in{fill:#fff;font-size:10px;font-weight:800}
+#chart .rlm{fill:var(--text);opacity:.6}
+/* 点をタップして基準を固定したとき：線と▼を部位色にする */
+#chart #refm.pin line{stroke:var(--accent)!important;opacity:.9!important;stroke-dasharray:none!important}
+#chart #refm.pin .rlm{fill:var(--accent);opacity:1}
+#chart .cs svg{cursor:pointer}
+.big{font-size:46px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.big small{font-size:18px;margin-left:2px}
+.delta{display:inline-block;font-size:12px;font-weight:700;color:#1f9d55;background:rgba(52,199,89,.15);padding:3px 9px;border-radius:10px}
+.delta.reps{color:#e5383b;background:rgba(229,56,59,.12)}
+.delta.flat{color:var(--sub);background:var(--fill)}
+.seg{display:flex;background:var(--fill);border-radius:10px;padding:2px;margin:14px 0 10px}
+.seg button{flex:1;height:34px;border-radius:8px;font-size:14px;font-weight:600;white-space:nowrap}
+.seg .on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+#chart svg{display:block}
+#chart text{fill:var(--sub);font-size:10px}
+#chart text.vl{fill:var(--text);font-size:10px;font-weight:700}
+#chart text.mo{fill:var(--text);font-weight:700}
+.cw{display:flex;margin:0 -6px 0 -10px}
+.ax{flex:none}
+.cs{flex:1;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.cs::-webkit-scrollbar{display:none}
+</style>
+<section class="view push" id="v-trend"></section>
+
+<style>
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .25s;z-index:5}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-radius:22px 22px 0 0;padding:8px 18px calc(22px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);max-height:85%;overflow-y:auto;overscroll-behavior:contain}
+.sheet.on{transform:none}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
+.sheet h2{margin:0 0 6px;font-size:21px}
+.pill{display:inline-block;font-size:12px;font-weight:700;color:#fff;padding:2px 10px;border-radius:10px;margin-left:6px;vertical-align:3px}
+.pill.lt{color:var(--pc)}
+.drow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 2px;cursor:pointer}
+.drow+.drow{border-top:1px solid var(--line)}
+.drow b{font-size:14px;line-height:1.5}
+.dright{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.drow.open .chev{transform:rotate(90deg)}
+.dsets{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.dsets > span{font-size:12.5px;font-weight:600;background:var(--fill);border-radius:6px;padding:1px 6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.crow{padding:10px 0}
+.crow+.crow{border-top:1px solid var(--line)}
+.cl{display:flex;align-items:center;gap:6px;font-weight:700;margin-bottom:8px}
+.cl i{width:10px;height:10px;border-radius:50%}
+.sw{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.sw button{aspect-ratio:1;border-radius:50%;max-width:36px;margin:auto;width:100%}
+.sw button.on{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--text)}
+.toast{position:absolute;left:50%;top:64px;transform:translate(-50%,-20px);display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:20px;font-size:14px;font-weight:700;opacity:0;transition:.25s;z-index:9;white-space:nowrap;pointer-events:none;--ok:#22b35e;background:color-mix(in srgb,var(--ok) 14%,var(--bg));color:var(--ok)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast.ng{--ok:#ff3b30}
+.toast .ti{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:900;flex:none;background:var(--ok);color:#fff}
+</style>
+<div class="scrim" id="scrim" data-a="scrim"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="impfile" accept=".json,application/json" hidden>
+<input type="file" id="artfile" accept="image/*" hidden>
+
+</div>
+
+<script>
+{
+function ymd(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+
+// ---- 保存（端末の中の、このアプリ専用の場所） ----
+const KEY = "workout-log", DAY = "workout-log.day-", DAY_KEEP = 7, VIEW = "workout-view";
+const INITIAL = { version: 1, parts: [
+  { name: "胸", color: "#e5383b", exercises: ["ベンチプレス", "マシンインクラインプレス", "ペックフライ"] },
+  { name: "背中", color: "#2f7cf6", exercises: [] }
+], records: [], light: {}, trash: [], lastPart: "胸", lastEx: "ベンチプレス" };
+const isObj = o => !!o && typeof o === "object" && !Array.isArray(o);
+// 記録の形になっているか（読み込むファイルや、保存した中身が壊れていないかを確かめる）
+function validLog(d) {
+  return isObj(d) && Array.isArray(d.parts) && d.parts.length > 0 && d.parts.every(p => isObj(p) && typeof p.name === "string" && /^#[0-9a-f]{3,8}$/i.test(p.color) && Array.isArray(p.exercises) && p.exercises.every(e => typeof e === "string")) &&
+    Array.isArray(d.records) && d.records.every(r => isObj(r) && /^\d{4}-\d\d-\d\d$/.test(r.date) && typeof r.exercise === "string" && typeof r.weight === "number" && typeof r.reps === "number") &&
+    (d.cardio === undefined || (Array.isArray(d.cardio) && d.cardio.every(r => isObj(r) && /^\d{4}-\d\d-\d\d$/.test(r.date) && typeof r.exercise === "string" && [r.min, r.level, r.kcal].every(v => typeof v === "number")))) &&
+    (d.light === undefined || (isObj(d.light) && Object.values(d.light).every(Array.isArray))) && (d.trash === undefined || Array.isArray(d.trash));
+}
+const parseLog = t => { try { const d = JSON.parse(t); return validLog(d) ? d : null; } catch (e) { return null; } };
+const dayKeys = () => Object.keys(localStorage).filter(k => k.startsWith(DAY)).sort().reverse();
+let loadNote = "";
+function loadLog() {
+  const raw = localStorage.getItem(KEY);
+  if (raw === null) return INITIAL;
+  const d = parseLog(raw);
+  if (d) {
+    // その日の最初の起動で、開く前の中身を控える（新しい7日分だけ残す）
+    try { const k = DAY + ymd(new Date()); if (localStorage.getItem(k) === null) localStorage.setItem(k, raw); dayKeys().slice(DAY_KEEP).forEach(x => localStorage.removeItem(x)); } catch (e) {}
+    return d;
+  }
+  // 壊れていたら、その中身は別に残し、いちばん新しい控えで開く
+  try { localStorage.setItem(KEY + ".broken", raw); } catch (e) {}
+  for (const k of dayKeys()) { const b = parseLog(localStorage.getItem(k)); if (b) { loadNote = "記録が壊れていたため " + k.slice(DAY.length) + " の控えで開きました"; return b; } }
+  loadNote = "記録を読み込めませんでした"; return INITIAL;
+}
+var data = loadLog();
+if (!data.parts || !data.parts.length) data.parts = [{ name: "胸", color: "#e5383b", exercises: [] }];
+if (!data.records) data.records = [];
+if (!data.light) data.light = {};
+// 軽めの印は「日付 → 種目」で持つ。前の版の「日付 → 部位」の印は、その日にその部位で記録した種目に置き換える
+Object.keys(data.light).forEach(d => {
+  const out = [];
+  data.light[d].forEach(n => {
+    const P = data.parts.find(p => p.name === n);
+    if (P) P.exercises.forEach(e => { if (data.records.some(r => r.date === d && r.exercise === e)) out.push(e); });
+    else out.push(n);
+  });
+  if (out.length) data.light[d] = [...new Set(out)]; else delete data.light[d];
+});
+// 有酸素：記録は cardio に別で持つ。初めて読み込んだとき（version が 2 より前）だけ、部位「有酸素」を追加する
+if (!data.cardio) data.cardio = [];
+if (!(data.version >= 2)) {
+  const cp = data.parts.find(p => p.name === "有酸素");
+  if (cp) cp.cardio = true; else data.parts.push(cardioPart("有酸素"));
+  data.version = 2;
+}
+if (!data.trash) data.trash = [];   // 削除したもの（7日間は復元できる）
+// 有酸素の部位（青緑。種目「リカンベントバイク」がまだどこにもなければ入れておく）
+function cardioPart(name) { return { name, color: "#00a6a6", exercises: data.parts.some(p => p.exercises.includes("リカンベントバイク")) ? [] : ["リカンベントバイク"], cardio: true }; }
+const NEW_PART_COLORS = ["#8bd100", "#af52de", "#ffbf00", "#00a6a6", "#ff2d55", "#5b5fc7", "#32ade6", "#1f9d55"];  // 部位を追加したときの色の順番
+const SWATCH = ["#e5383b", "#ff2d55", "#ffbf00", "#c6e000", "#8bd100", "#4cc23a", "#1f9d55", "#00a6a6", "#32ade6", "#2f7cf6", "#5b5fc7", "#af52de"];
+
+// 記録が変わったら、その場で端末に書く（1回の操作の中で何度呼ばれても、書くのは操作の終わりに1回）
+let queued = false;
+function writeLog() {
+  queued = false;
+  try { localStorage.setItem(KEY, JSON.stringify(data)); return true; }
+  catch (e) { toast("保存できませんでした", true); return false; }
+}
+function persist() { if (!queued) { queued = true; queueMicrotask(writeLog); } }
+
+// ---- 便利関数 ----
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+const today = () => ymd(new Date());
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const WD = "日月火水木金土";
+const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const jdate = s => { const d = parse(s); return (d.getMonth() + 1) + "月" + d.getDate() + "日（" + WD[d.getDay()] + "）"; };
+const md = s => { const d = parse(s); return (d.getMonth() + 1) + "/" + d.getDate(); };
+const ago = s => { const t = new Date(); t.setHours(0, 0, 0, 0); const n = Math.round((t - parse(s)) / 864e5); return n === 0 ? "今日" : n === 1 ? "昨日" : n + "日前"; };
+const round1 = v => Math.round(v * 10) / 10;   // 小数1桁に丸める
+const newId = n => Date.now().toString(36) + Math.random().toString(36).slice(2, n);   // 記録やゴミ箱の項目に付ける、かぶらない印
+const groupBy = (rs, key) => { const g = {}; rs.forEach(r => (g[r[key]] = g[r[key]] || []).push(r)); return g; };   // 種目ごと・日付ごとにまとめる（出てきた順）
+data.records.concat(data.cardio).forEach(r => { if (!r.id) r.id = newId(6); });   // id のない記録があれば振る（id がないと、セットとドロップの対応や削除ができないため）
+const storeOf = P => P.cardio ? "cardio" : "records";   // その部位の記録が入っている配列の名前（有酸素は data.cardio、筋トレは data.records）
+const part = name => data.parts.find(p => p.name === name);
+const partOf = ex => data.parts.find(p => p.exercises.includes(ex));
+const isLightEx = (d, ex) => (data.light[d] || []).includes(ex);
+const isLight = r => isLightEx(r.date, r.exercise);
+// 部位として軽めか：その日にその部位で記録した種目が、全部軽めのとき
+const partLight = (d, p) => { const es = p.exercises.filter(e => onDate(d, e).length); return es.length > 0 && es.every(e => isLightEx(d, e)); };
+function toggleLight(d, ex) {
+  const arr = (data.light[d] || []).slice(), i = arr.indexOf(ex);
+  if (i >= 0) arr.splice(i, 1); else arr.push(ex);
+  if (arr.length) data.light[d] = arr; else delete data.light[d];
+}
+const recsOf = (ex, all) => data.records.filter(r => r.exercise === ex && !r.dropOf && (all || !isLight(r)));   // 既定では軽めの日を除く。ドロップセットはMax・グラフ・1RMに含めない
+const mains = rs => rs.filter(r => !r.dropOf);   // ドロップを除いたセット
+const ordered = rs => mains(rs).flatMap(m => [m].concat(rs.filter(x => x.dropOf === m.id)));   // 親セットのすぐ下にドロップを並べる
+// 日付 → その日の記録 の索引。記録が増えても、表示のたびに全部を探し直さずに済むようにする
+// （配列が入れ替わったか、件数が変わったら作り直す。記録の日付をあとから書き換える処理はない）
+const dayIndexCache = {};
+function dayIndex(key) {
+  const list = data[key], c = dayIndexCache[key];
+  if (c && c.list === list && c.n === list.length) return c.map;
+  const map = new Map(); list.forEach(r => { const a = map.get(r.date); if (a) a.push(r); else map.set(r.date, [r]); });
+  dayIndexCache[key] = { list, n: list.length, map }; return map;
+}
+const onDay = (key, d, ex) => { const rs = dayIndex(key).get(d) || []; return ex ? rs.filter(r => r.exercise === ex) : rs.slice(); };
+const onDate = (d, ex) => onDay("records", d, ex);     // その日の筋トレのセット（記録した順）
+const cardioOn = (d, ex) => onDay("cardio", d, ex);    // その日の有酸素
+const partsOn = d => data.parts.filter(p => (p.cardio ? cardioOn(d) : onDate(d)).some(r => p.exercises.includes(r.exercise)));   // その日に記録がある部位
+const better = (a, b) => !b || a.weight > b.weight || (a.weight === b.weight && a.reps > b.reps);
+const best = rs => rs.reduce((a, r) => better(r, a) ? r : a, null);
+const est1RM = r => r.reps === 1 ? r.weight : r.weight * (1 + r.reps / 30);   // 推定1RM（1回で挙げられる重さの目安）
+function prevSess(ex, d, light) {   // 軽めの日は軽めの前回、通常の日は通常の前回
+  const b = recsOf(ex, true).filter(r => r.date < d && isLight(r) === !!light); if (!b.length) return null;
+  const last = b.reduce((a, r) => r.date > a ? r.date : a, "");
+  const sets = ordered(onDate(last, ex));
+  return { date: last, sets, light: isLight(sets[0]) };
+}
+const dot = (p, d) => partLight(d, p) ? '<i class="ltd" style="--c:' + p.color + '"></i>' : '<i' + (p.cardio ? ' class="cd"' : "") + ' style="background:' + p.color + '"></i>';
+let toastTimer; function toast(m, ng) { const t = $("toast"); t.innerHTML = '<span class="ti">' + (ng ? "!" : "✓") + "</span>" + esc(m); t.classList.toggle("ng", !!ng); t.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 1600); }
+
+function tint(el, c) { el.style.setProperty("--accent", c); el.style.setProperty("--soft", "color-mix(in srgb," + c + " 13%,var(--bg))"); }
+
+const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+
+// 重量の表示：一覧では重量を小数1桁以上で出して（75 → 75.0）、1の位とkgの位置をそろえる
+// 一覧の中に小数2桁（77.25など）があれば、ほかの重量は足りない桁を見えない数字で埋めて「kg」の位置を合わせる
+let DEC = 1;   // 表示する一覧の中で一番多い小数の桁数（1か2）
+const setDec = rs => (DEC = Math.max(1, ...rs.map(r => decs(r.weight))));
+const decs = w => Math.max(1, (String(w).split(".")[1] || "").length);
+const weightText = w => { const n = decs(w); return w.toFixed(n) + (DEC > n ? '<span class="sp">' + "0".repeat(DEC - n) + "</span>" : "") + "kg"; };
+
+// セットの並びで桁をそろえる：整数部・小数部・回数の足りない桁を見えない「0」で埋める
+const pad0 = n => n > 0 ? '<span class="sp">' + "0".repeat(n) + "</span>" : "";
+const ilen = w => String(Math.trunc(w)).length;
+const specOf = rs => ({ i: Math.max(...rs.map(r => ilen(r.weight))), d: Math.max(1, ...rs.map(r => decs(r.weight))), r: Math.max(...rs.map(r => String(r.reps).length)) });
+const setText = (r, sp, sep) => { const n = decs(r.weight); return pad0(sp.i - ilen(r.weight)) + r.weight.toFixed(n) + pad0(sp.d - n) + "kg" + sep + pad0(sp.r - String(r.reps).length) + r.reps + "回"; };
+// 桁をそろえた「75.0kg × 10回」と「1RM 87.5kg」を作る（rs：一緒に並べるセット）。前回の表・今日のセット・推移の表で使う
+const setLineOf = rs => { const R = Math.max(...rs.map(r => String(r.reps).length)); return r => weightText(r.weight) + " × " + pad0(R - String(r.reps).length) + r.reps + "回"; };
+const rmTextOf = rs => { const v = r => round1(est1RM(r)), I = Math.max(...rs.map(r => ilen(v(r)))); return r => "1RM " + pad0(I - ilen(v(r))) + v(r).toFixed(1) + "kg"; };
+
+// Maxの札に付ける王冠
+const CROWN = '<svg class="crown" viewBox="0 0 24 24" fill="currentColor" aria-label="最高記録"><path d="M2.5 8.5l5 3.8L12 4.5l4.5 7.8 5-3.8-2 10.5h-15z"/><circle cx="2.5" cy="8" r="1.6"/><circle cx="12" cy="4" r="1.6"/><circle cx="21.5" cy="8" r="1.6"/></svg>';
+
+// ---- 状態 ----
+const n0 = new Date();
+const S = {
+  cur: null,                                // 開いている画面（null＝ホーム、"log"＝記録、"trend"＝推移）
+  ym: [n0.getFullYear(), n0.getMonth()],    // ホームのカレンダーで見ている年・月
+  sheet: null, dOpen: {},                   // 日付の詳細：開いている日付と、セットを展開している種目
+  // 記録
+  logDate: today(), part: null, ex: null,   // 記録している日・部位・種目
+  w: "", r: "",                             // 入力欄：重量・回数
+  cm: 30, cl: 5, ck: 200,                   // 入力欄（有酸素）：時間〔分〕・負荷レベル・kcal
+  dropTo: null,                             // ドロップを記録中のとき、親セットのid
+  pvOpen: false,                            // 「前回」の表を開いているか
+  adding: null,                             // 名前の入力欄を出しているもの（"part"／"ex"）
+  edit: null,                               // 長押しで編集中のもの（"part"／"ex"）
+  editItem: null,                           // 名前の変更・部位の移動のシートで扱っているもの
+  // 推移
+  trPart: null, trEx: null, trLight: false, // 見ている部位・種目、軽めだけで見るか
+  gm: "max",                                // グラフの種類（"max"＝最大重量、"rm"＝推定1RM）
+  cg: "kcal",                               // 有酸素のグラフの種類（"kcal"／"min"／"lv"）
+  setSel: null,                             // セットの切り替え（null＝全セット、数字＝○セット目、"drop"＝ドロップセット）
+  rowOpen: null                             // 「これまでの記録」で開いている日付
+};
+
+// ---- ホーム ----
+function renderHome(anim) {
+  const [y, m] = S.ym, t = today();
+  $("mtitle").textContent = y + "年" + (m + 1) + "月";
+  const n = new Date(y, m + 1, 0).getDate(), lead = (new Date(y, m, 1).getDay() + 6) % 7;
+  let h = "月火水木金土日".split("").map(w => '<div class="h">' + w + "</div>").join("") + "<div></div>".repeat(lead);
+  for (let d = 1; d <= n; d++) {
+    const k = y + "-" + pad(m + 1) + "-" + pad(d), ps = partsOn(k);
+    h += '<button data-a="day" data-d="' + k + '" class="' + (ps.length ? "has " : "") + (k === t ? "today " : "") + (k > t ? "fut" : "") + '"><span class="num">' + (k === t ? "<b>" + d + "</b>" : d) + '</span><span class="dots">' + ps.map(p => dot(p, k)).join("") + "</span></button>";
+  }
+  h += "<div></div>".repeat(42 - lead - n);   // 常に6週分の高さにして、下のタイルを動かさない
+  const cal = $("cal"); cal.innerHTML = h;
+  if (anim) { cal.classList.remove("in-l", "in-r"); void cal.offsetWidth; cal.classList.add(anim); }
+  
+  $("legend").innerHTML = data.parts.map(p => '<span><i' + (p.cardio ? ' class="cd"' : "") + ' style="background:' + p.color + '"></i>' + esc(p.name) + "</span>").join("") +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+}
+function shiftMonth(k) { let [y, m] = S.ym; m += k; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } S.ym = [y, m]; renderHome(k > 0 ? "in-l" : "in-r"); }
+
+// ---- 画面遷移 ----
+const nav = (t, sub) => '<div class="nav"><button data-a="back" aria-label="戻る">‹</button><div class="ttl"><b>' + t + "</b>" + (sub ? "<small>" + sub + "</small>" : "") + "</div><span></span></div>";
+function open(v, fromDay) {
+  S.cur = v; S.adding = null; S.edit = null; S.pvOpen = false; S.rowOpen = null;
+  // 「記録」から開いたときは、その日に最後に記録した筋トレの種目から（有酸素は見ない）。その日にまだなければベンチプレスから
+  // カレンダーの日付から開いたとき（fromDay）は、その日に記録がある部位・種目のうち先頭から
+  if (v === "log") {
+    let P, ex;
+    if (fromDay) { P = partsOn(S.logDate)[0] || data.parts[0]; ex = P.exercises.find(e => onDay(storeOf(P), S.logDate, e).length); }
+    else {
+      const rs = onDate(S.logDate), last = rs[rs.length - 1];
+      ex = last && partOf(last.exercise) ? last.exercise : "ベンチプレス";
+      P = partOf(ex) || data.parts[0];   // ベンチプレスを消していたときは、先頭の部位から
+    }
+    pickPart(P.name); S.ex = P.exercises.includes(ex) ? ex : P.exercises[0] || null; prefill(); renderLog();
+  } else { S.trPart = data.parts[0].name; S.trEx = null; renderTrend(); }
+  const el = $("v-" + v); el.scrollTop = 0;
+  requestAnimationFrame(() => { el.classList.add("on"); $("v-home").classList.add("under"); });
+}
+function back() { if (!S.cur) return; $("v-" + S.cur).classList.remove("on"); $("v-home").classList.remove("under"); S.cur = null; renderHome(); }
+
+// ---- 記録 ----
+function pickPart(name) {
+  const P = part(name) || data.parts[0]; S.part = P.name; data.lastPart = P.name;
+  const done = P.exercises.filter(e => onDate(S.logDate, e).length);
+  S.ex = P.exercises.includes(data.lastEx) ? data.lastEx : done[done.length - 1] || P.exercises[0] || null;
+  prefill();
+}
+function prefill() {
+  if (!S.ex) return;
+  if (isCardio(S.ex)) { const b = data.cardio.filter(r => r.exercise === S.ex), l = b[b.length - 1]; S.cm = l ? l.min : 30; S.cl = l ? l.level : 5; S.ck = l ? l.kcal : 200; return; }   // 有酸素は最後に記録した値から始める
+  const ts = onDate(S.logDate, S.ex);
+  if (ts.length) { const l = ts[ts.length - 1]; S.w = l.weight; S.r = l.reps; return; }
+  const p = prevSess(S.ex, S.logDate, isLightEx(S.logDate, S.ex)); S.w = p ? p.sets[0].weight : 20; S.r = p ? p.sets[0].reps : 10;
+}
+// 前回：一番重いセットだけ出し、タップで全セットを開く
+function prevSummary(p, sp) {
+  const chip = r => "<span>" + setText(r, sp, "×") + "</span>", top = best(mains(p.sets));
+  if (p.sets.length === 1) return chip(top);   // 1セットだけなら開くものがない
+  // 「履歴▾」のボタン（部位色）。開くと前回の全セットを表で出す
+  const btn = '<button class="more mt" data-a="pvmore" aria-label="前回の全セット">履歴' + (S.pvOpen ? "▴" : "▾") + "</button>";
+  setDec(p.sets); return chip(top) + btn + (S.pvOpen ? prevTable(p) : "");
+}
+// 前回の表：日付と、番号・重量×回数・推定1RM（ドロップは灰色の線で親の下に）
+function prevTable(p) {
+  const val = setLineOf(p.sets), rmt = rmTextOf(p.sets);
+  let no = 0, prevD = false;
+  return '<div class="hsets pvt"><span class="pvh">' + jdate(p.date) + "・" + ago(p.date) + "</span>" + p.sets.map(r => {
+    const d = !!r.dropOf, c = d ? (prevD ? "dr dr2" : "dr") : ""; prevD = d; if (!d) no++;
+    return "<em" + (c ? ' class="' + c + '"' : "") + ">" + (d ? "" : no) + "</em><span" + (d ? ' class="dr"' : "") + ">" + val(r) + '</span><span class="rm">' + rmt(r) + "</span>";
+  }).join("") + "</div>";
+}
+const removeBadge = (kind, i) => '<span class="x" data-a="rm" data-kind="' + kind + '" data-i="' + i + '" aria-label="削除">✕</span>';
+const ptabs = (cur, act, edit) => {
+  const ed = edit && S.edit === "part";
+  return '<div class="ptabs' + (ed ? " editing" : "") + '"' + (edit ? ' data-kind="part"' : "") + ">" + data.parts.map((p, i) => '<button class="ptab' + (p.name === cur ? " on" : "") + '" data-a="' + act + '" data-v="' + esc(p.name) + '"' + (edit ? ' data-i="' + i + '"' : "") + ' style="--pc:' + p.color + '">' + (edit ? removeBadge("part", i) : "") + esc(p.name) + "</button>").join("") +
+    (!edit || ed ? "" : '<button class="ptab add" data-a="addpart" aria-label="部位を追加">＋</button>') + "</div>";   // 編集中は「＋」を出さない（ほかの場所をタップすると編集が終わる）
+};
+const addRow = (ph, act) => '<div class="addrow"><input id="newName" placeholder="' + ph + '" enterkeyhint="done" data-save="' + act + '"><button data-a="' + act + '">追加</button></div>';
+const fitW = v => { const s = String(v); return (s.replace(".", "").length + (s.includes(".") ? .35 : 0) + .15) + "ch"; };
+// −／数字／＋ の入力欄（f：S の中の名前。pre・post：数字の前後に出す単位）
+const stepper = (f, v, pre, post) => '<div class="stp"><button data-a="step" data-f="' + f + '" data-d="-1" aria-label="減らす">−</button><label>' + (pre ? '<span class="u">' + pre + "</span>" : "") + '<input id="in-' + f + '" type="number" inputmode="' + (f === "w" || f === "ew" ? "decimal" : "numeric") + '" value="' + v + '" style="width:' + fitW(v) + '">' + (post ? '<span class="u">' + post + "</span>" : "") + '</label><button data-a="step" data-f="' + f + '" data-d="1" aria-label="増やす">＋</button></div>';
+const NO_REC = '<span class="muted" style="background:none;padding:0">記録なし</span>';
+function renderLog() {
+  const d = S.logDate, P = part(S.part), ex = S.ex, L = !!ex && isLightEx(d, ex);
+  tint($("v-log"), P.color);
+  let h = nav("記録", (d === today() ? "今日・" : "") + jdate(d)) + '<div id="logbody">';
+  h += ptabs(P.name, "part", true);
+  if (S.adding === "part") h += addRow("部位", "savepart") + (data.parts.some(p => p.cardio) ? "" : '<button class="addcardio" data-a="addcardio">＋ 有酸素を追加</button>');   // 有酸素の部位を消してしまっても作り直せるように
+  const ee = S.edit === "ex";
+  h += '<div class="hscroll' + (ee ? " editing" : "") + '" data-kind="ex">' + P.exercises.map((e, i) => '<button class="chip' + (e === ex ? " on" : "") + '" data-a="ex" data-v="' + esc(e) + '" data-i="' + i + '">' + removeBadge("ex", i) + esc(e) + "</button>").join("") +
+    (ee ? "" : '<button class="chip add" data-a="addex" aria-label="種目を追加">＋</button>') + "</div>";
+  if (S.adding === "ex") h += addRow("種目名", "saveex");
+  // 入力カード（有酸素の種目は別のカード）
+  if (ex && P.cardio) h += cardioCard(ex, d);
+  else if (ex) {
+    const p = prevSess(ex, d, L), b = best(recsOf(ex, true).filter(r => isLight(r) === L)), sp = specOf((p ? p.sets : []).concat(b ? [b] : []));   // 前回とMaxで桁をそろえる
+    // ドロップを記録中なら、その親セット。種目や日を変えたら解除する。その日にまだセットがなければ「ドロップ」は押せない
+    const tgt = (S.dropTo && data.records.find(r => r.id === S.dropTo && r.exercise === ex && r.date === d)) || null, canDrop = onDate(d, ex).length > 0;
+    if (!tgt) S.dropTo = null;
+    h += '<div class="card' + (tgt ? " dmode" : "") + '"><div class="exhead"><div class="exname">' + esc(ex) + '</div><div class="exbtn"><button class="ltc sm' + (L ? " on" : "") + '" data-a="light" aria-pressed="' + L + '" aria-label="軽め（グラフ・Maxに含めない）">軽め</button>' +
+      '<button class="ltc dp sm' + (tgt ? " on" : "") + '" data-a="droptog" aria-pressed="' + !!tgt + '"' + (canDrop ? "" : " disabled") + ">ドロップ</button></div></div>";
+    h += '<div class="ref"><span class="rl">前回</span><div class="pv">' + (p ? prevSummary(p, sp) : NO_REC) +
+      '</div><span class="rl">Max</span><div class="pv">' + (b ? "<span>" + setText(b, sp, "×") + CROWN + "</span>" : NO_REC) + "</div></div>";
+    h += stepper("w", S.w, "", "kg") + stepper("r", S.r, "", "回");
+    h += tgt ? '<button class="go" data-a="recdrop">ドロップを記録</button>' : '<button class="go" data-a="rec">記録する</button>';
+    h += "</div>";
+  }
+  const rs = onDate(d), g = groupBy(rs, "exercise");
+  h += "<h3>" + (d === today() ? "今日" : md(d)) + "のセット</h3>";
+  h += rs.length ? Object.keys(g).map(e => { const F = isFolded(d, e); return '<div class="card setlist' + (F ? " folded" : "") + '" style="padding:12px 16px 4px"><div class="grp">' + '<button class="fold" data-a="fold" data-v="' + esc(e) + '" aria-expanded="' + !F + '"><i class="chev">›</i>' + esc(e) + '</button><span class="exbtn"><button class="ltc sm' + (isLightEx(d, e) ? " on" : "") + '" data-a="light" data-v="' + esc(e) + '">軽め</button>' + '</span></div>' + (F ? "" : setRows(g[e])) + "</div>"; }).join("") : cardioOn(d).length ? "" : '<div class="card empty">記録なし</div>';
+  h += cardioCards(d);
+  if (data.trash.length) h += '<button class="trashlink" data-a="trashlist">最近削除した項目（' + data.trash.length + "）</button>";
+  $("v-log").innerHTML = h + "</div>";
+  alignSets();
+}
+// 今日のセット：重量×回数と1RMの右端を、同じ種目の親とドロップでそろえる（幅を測って合わせる）
+function alignSets() {
+  document.querySelectorAll("#v-log .setlist").forEach(c => ["b", ".rmv"].forEach(s => {
+    const els = [...c.querySelectorAll(".set-in > " + s)]; if (!els.length) return;
+    els.forEach(e => { e.style.width = ""; });
+    const w = Math.max(...els.filter(e => s === ".rmv" || !e.closest(".drop")).map(e => e.getBoundingClientRect().width));
+    if (isFinite(w)) els.forEach(e => { e.style.width = Math.ceil(w) + "px"; e.style.textAlign = "right"; });
+  }));
+}
+// たたんだ種目：その日のあいだだけ覆えておく（data.fold = { date, ex: [種目] }。別の日になったら消す）
+if (data.fold && data.fold.date !== today()) delete data.fold;
+const isFolded = (d, e) => !!data.fold && data.fold.date === d && data.fold.ex.includes(e);
+function toggleFold(d, e) {
+  if (!data.fold || data.fold.date !== d) data.fold = { date: d, ex: [] };
+  const i = data.fold.ex.indexOf(e); if (i >= 0) data.fold.ex.splice(i, 1); else data.fold.ex.push(e);
+  if (!data.fold.ex.length) delete data.fold;
+}
+// 記録したとき：その日のほかの種目をたたみ、記録した種目だけ開く（あとから種目名のタップで開ける）
+function autoFold(d, ex) {
+  const others = [...new Set(onDate(d).map(r => r.exercise))].filter(e => e !== ex);
+  if (others.length) data.fold = { date: d, ex: others }; else delete data.fold;
+}
+// 今日のセットの行：重量・回数・推定1RMの桁を、同じ種目の中でそろえる
+function setRows(list) {
+  const sp = specOf(list), rmt = rmTextOf(list);
+  const del = r => '<button class="trash" data-a="del" data-id="' + r.id + '" aria-label="削除">' + TRASH + "</button>";
+  // ドロップは番号を付けず、親セットのすぐ下に並べる（番号の丸から線でつなぐ）
+  return mains(list).map((r, i) => '<div class="set' + (r.id === S.dropTo ? " tgt" : "") + '"><div class="set-in" data-a="eset" data-id="' + r.id + '"><span class="n">' + (i + 1) + "</span><b>" + setText(r, sp, " × ") + '</b><span class="rmv">' + rmt(r) + "</span>" + del(r) + "</div></div>" +
+    list.filter(x => x.dropOf === r.id).map(x => '<div class="set drop"><div class="set-in" data-a="eset" data-id="' + x.id + '"><span class="n dr"></span><b>' + setText(x, sp, " × ") + '</b><span class="rmv">' + rmt(x) + "</span>" + del(x) + "</div></div>").join("")).join("");
+}
+// 入力欄の重量・回数を1セットとして記録する
+// asDrop のときはドロップ：その日この種目で最後に記録したセット（の親）の続きとして記録する
+function rec(asDrop) {
+  const w = parseFloat(S.w), r = parseInt(S.r, 10), ex = S.ex;
+  if (!ex) return;
+  if (isNaN(w) || w < 0 || isNaN(r) || r < 1) { toast("重量と回数を入力してください", true); return; }
+  const ts = onDate(S.logDate, ex), last = ts[ts.length - 1];
+  if (asDrop && !last) return;
+  const x = { id: newId(6), date: S.logDate, exercise: ex, weight: w, reps: r };
+  let msg = w + "kg × " + r + "回 を記録しました";
+  if (asDrop) { x.dropOf = S.dropTo || last.dropOf || last.id; msg = "ドロップ " + msg; }
+  else { const all = recsOf(ex); if (all.length && !isLightEx(S.logDate, ex) && better(x, best(all))) msg = "Max更新！ " + w + "kg × " + r + "回"; }
+  data.records.push(x); data.lastEx = ex; autoFold(S.logDate, ex); persist(); renderLog(); toast(msg);
+}
+// ---- 記録の編集（今日のセットの行をタップ） ----
+// 重量・回数（有酸素は時間・負荷・kcal）を直す。入力欄は記録用と分けて ew・er・ecm・ecl・eck に持つ
+function openEditRec(id, cardio) {
+  const x = data[cardio ? "cardio" : "records"].find(r => r.id === id); if (!x) return;
+  S.sheet = null; S.editRec = { id, cardio };
+  let h = "<h2>" + (x.dropOf ? "ドロップ" : cardio ? "記録" : "セット") + 'の編集</h2><p class="muted" style="margin:0 0 4px">' + esc(x.exercise) + "・" + jdate(x.date) + "</p>";
+  if (cardio) { S.ecm = x.min; S.ecl = x.level; S.eck = x.kcal; h += stepper("ecm", S.ecm, "", "分") + stepper("ecl", S.ecl, "Lv", "") + stepper("eck", S.eck, "", "kcal"); }
+  else { S.ew = x.weight; S.er = x.reps; h += stepper("ew", S.ew, "", "kg") + stepper("er", S.er, "", "回"); }
+  showSheet(h + '<button class="go" data-a="esave">変更する</button>');
+  tint($("sheet"), (partOf(x.exercise) || data.parts[0]).color);
+}
+function saveEditRec() {
+  const e = S.editRec; if (!e) return;
+  const x = data[e.cardio ? "cardio" : "records"].find(r => r.id === e.id); if (!x) { closeSheet(); return; }
+  if (e.cardio) {
+    const m = parseFloat(S.ecm), l = parseFloat(S.ecl), k = parseFloat(S.eck);
+    if (isNaN(m) || m <= 0 || isNaN(l) || l < 0 || isNaN(k) || k < 0) { toast("時間・負荷・kcalを入力してください", true); return; }
+    x.min = m; x.level = l; x.kcal = k;
+  } else {
+    const w = parseFloat(S.ew), r = parseInt(S.er, 10);
+    if (isNaN(w) || w < 0 || isNaN(r) || r < 1) { toast("重量と回数を入力してください", true); return; }
+    x.weight = w; x.reps = r;
+    // その日の最後のセットを直したら、記録の入力欄もその値から始める（次のセットの目安になるため）
+    const ts = onDate(x.date, x.exercise);
+    if (x.exercise === S.ex && x.date === S.logDate && ts[ts.length - 1] === x) prefill();
+  }
+  S.editRec = null; persist(); closeSheet(); renderLog(); toast("変更しました");
+}
+function saveName(act) {
+  const n = ($("newName").value || "").trim(); if (!n) return;
+  if (act === "savepart") {
+    if (!part(n)) { const used = data.parts.map(p => p.color); data.parts.push({ name: n, color: NEW_PART_COLORS.find(c => !used.includes(c)) || SWATCH[0], exercises: [] }); }
+    S.adding = null; pickPart(n);
+  } else {
+    const P = part(S.part);
+    if (!partOf(n)) P.exercises.push(n);
+    else if (!P.exercises.includes(n)) { toast("「" + n + "」は" + partOf(n).name + "にあります", true); return; }
+    S.adding = null; S.ex = n; data.lastEx = n; prefill();
+  }
+  persist(); renderLog();
+}
+
+// ---- 有酸素 ----
+// 記録は data.cardio に別で持つ（1回1件：時間〔分〕・負荷レベル・kcal）。部位は cardio:true の印で見分ける
+const isCardio = ex => { const P = partOf(ex); return !!P && !!P.cardio; };
+const kcalOn = d => cardioOn(d).reduce((a, r) => a + (r.kcal || 0), 0);
+const cardioText = r => r.min + "分・Lv" + r.level;
+const cardioJSON = r => ({ minutes: r.min, level: r.level, kcal: r.kcal });
+
+// 入力カード：前回（その日より前の最後の1回）と、時間・負荷・kcal
+function cardioCard(ex, d) {
+  const b = data.cardio.filter(r => r.exercise === ex && r.date < d), last = b.length ? b.reduce((a, r) => r.date >= a.date ? r : a) : null;
+  return '<div class="card"><div class="exhead"><div class="exname">' + esc(ex) + '</div></div><div class="ref"><span class="rl">前回</span><div class="pv">' + (last ? "<span>" + cardioText(last) + "・" + last.kcal + "kcal</span>" : NO_REC) + "</div></div>" +
+    stepper("cm", S.cm, "", "分") + stepper("cl", S.cl, "Lv", "") + stepper("ck", S.ck, "", "kcal") + '<button class="go" data-a="crec">記録する</button></div>';
+}
+// 今日のセットに並べる有酸素のカード
+function cardioCards(d) {
+  const rs = cardioOn(d), g = groupBy(rs, "exercise"); if (!rs.length) return "";
+  return Object.keys(g).map(e => '<div class="card setlist" style="padding:12px 16px 4px"><div class="grp"><span>' + esc(e) + "</span></div>" + g[e].map((r, i) => '<div class="set"><div class="set-in" data-a="ecset" data-id="' + r.id + '"><span class="n">' + (i + 1) + "</span><b>" + cardioText(r) + '</b><span class="rmv">' + r.kcal + 'kcal</span><button class="trash" data-a="cdel" data-id="' + r.id + '" aria-label="削除">' + TRASH + "</button></div></div>").join("") + "</div>").join("") +
+    '<div class="ktot">合計 <b>' + kcalOn(d) + "</b>kcal</div>";
+}
+function recCardio() {
+  const m = parseFloat(S.cm), l = parseFloat(S.cl), k = parseFloat(S.ck), ex = S.ex;
+  if (!ex) return;
+  if (isNaN(m) || m <= 0 || isNaN(l) || l < 0 || isNaN(k) || k < 0) { toast("時間・負荷・kcalを入力してください", true); return; }
+  data.cardio.push({ id: newId(6), date: S.logDate, exercise: ex, min: m, level: l, kcal: k });
+  data.lastEx = ex; persist(); renderLog();
+  toast(m + "分・" + k + "kcal を記録しました");
+}
+// カレンダーの日付の詳細に出す有酸素の行
+function sheetCardio(d) {
+  const rs = cardioOn(d); if (!rs.length) return "";
+  return '<div style="margin-bottom:10px">' + rs.map(r => '<div class="drow" style="cursor:default"><b>' + esc(r.exercise) + '</b><span class="dright"><span class="dsets"><span>' + cardioText(r) + "・" + r.kcal + "kcal</span></span></span></div>").join("") +
+    (rs.length > 1 ? '<div class="ktot" style="margin:6px 2px 0">合計 <b>' + kcalOn(d) + "</b>kcal</div>" : "") + "</div>";
+}
+// 推移：1日ごとの kcal（合計）・時間（合計）・負荷（最高）
+function trendCardio(P, ex) {
+  let h = trendHead(P, ex);
+  const byD = groupBy(data.cardio.filter(r => r.exercise === ex), "date");
+  const cg = S.cg, unit = { kcal: "kcal", min: "分", lv: "Lv" }[cg], sum = (rs, f) => rs.reduce((a, r) => a + (r[f] || 0), 0);
+  const days = Object.keys(byD).sort().map(d => ({ d, rs: byD[d] }));
+  const pts = days.map(({ d, rs }) => ({ d, rs, w: 0, r: 0, v: cg === "kcal" ? sum(rs, "kcal") : cg === "min" ? sum(rs, "min") : Math.max(...rs.map(r => r.level)) }));
+  h += '<div class="card"><div class="tophd"><span class="muted">' + { kcal: "消費カロリー（最高）", min: "時間（最長）", lv: "負荷レベル（最高）" }[cg] + "</span></div>";
+  if (!pts.length) { $("v-trend").innerHTML = h + '<p class="empty" style="margin:8px 0 0">記録なし</p></div>'; return; }
+  h += '<div class="bigrow"><div class="big">' + (cg === "lv" ? '<small style="margin:0 2px 0 0">Lv</small>' + topOf(pts).v : topOf(pts).v + "<small>" + unit + "</small>") + "</div></div>";   // 負荷はほかの画面と同じ「Lv9」の並び
+  if (pts.length > 1) h += '<div class="growth" id="growth"></div>';
+  h += '<div class="seg">' + [["kcal", "kcal"], ["min", "時間"], ["lv", "負荷"]].map(([k, n]) => '<button class="' + (cg === k ? "on" : "") + '" data-a="cg" data-v="' + k + '">' + n + "</button>").join("") + '</div><div id="chart"></div></div>';
+  h += HIST_HEAD + '<div class="hlist">' +
+    days.slice().reverse().map(({ d, rs }) => '<div class="hrow" style="cursor:default"><span class="c-l"><b>' + md(d) + '</b><span class="muted">' + ago(d) + '</span></span><span class="c-rt"><b>' + sum(rs, "kcal") + 'kcal</b><span class="muted">' + rs.map(cardioText).join("、") + "</span></span></div>").join("") + "</div>";
+  $("v-trend").innerHTML = h;
+  drawChart(pts, "cardio", unit);
+}
+
+// ---- 推移 ----
+// 画面の上の部分：部位のタブと種目の列（筋トレ・有酸素で共通）
+const trendHead = (P, ex) => nav("推移", "") + ptabs(P.name, "trpart", false) + '<div class="hscroll">' + P.exercises.map(e => '<button class="chip' + (e === ex ? " on" : "") + '" data-a="trex" data-v="' + esc(e) + '">' + esc(e) + "</button>").join("") + "</div>";
+// 「これまでの記録」の見出しとコピーのボタン
+const HIST_HEAD = '<h3 class="hh"><span>これまでの記録</span><button class="cpy" data-a="cpmenu" aria-label="記録をコピー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>コピー</button></h3>';
+// 日付ごとのセット（記録した順）
+function daySets(ex, light) {
+  const byD = groupBy(recsOf(ex, true).filter(r => isLight(r) === !!light), "date");
+  return Object.keys(byD).sort().map(d => ({ d, rs: byD[d], all: ordered(onDate(d, ex)) }));   // rs：ドロップを除いたセット、all：ドロップも含めた並び
+}
+// 1日ごとの代表値。k を指定するとその日の k+1 セット目だけで見る（ない日は飛ばす）
+// 最大重量はその日一番重いセット（同じ重さなら回数が多い方）、推定1RMはその日の最高値
+function series(ex, gm, light, k) {
+  return daySets(ex, light).map(({ d, rs }) => {
+    const use = k == null ? rs : rs[k] ? [rs[k]] : null; if (!use) return null;
+    const t = best(use); return { d, rs, w: t.weight, r: t.reps, v: gm === "rm" ? round1(Math.max(...use.map(est1RM))) : t.weight };
+  }).filter(Boolean);
+}
+// ドロップだけのグラフ：1日ごとのボリューム（重量×回数の合計）
+function dropSeries(ex, light) {
+  return daySets(ex, light).map(({ d, all }) => {
+    const ds = all.filter(r => r.dropOf); if (!ds.length) return null;
+    return { d, rs: ds, w: 0, r: 0, v: round1(ds.reduce((a, r) => a + r.weight * r.reps, 0)) };
+  }).filter(Boolean);
+}
+const topOf = a => a.reduce((x, p) => p.v > x.v || (p.v === x.v && p.r >= x.r) ? p : x);
+// ▼の点から、それ以降の最高までの伸び。重量が同じなら回数の伸びを出す
+function growthHTML(pts, i, gm, unit) {
+  const p0 = pts[i], t = topOf(pts.slice(i));
+  if (t.v > p0.v) return '<span class="delta">▲ ' + (unit === "Lv" ? "Lv+" + round1(t.v - p0.v) : round1(t.v - p0.v) + (unit || "kg")) + "</span>";
+  if (gm === "max" && t.r > p0.r) return '<span class="delta reps">▲ ' + (t.r - p0.r) + "回</span>";
+  return '<span class="delta flat">± 0</span>';
+}
+// これまでの記録で、開いた日の中身：その日の全セットを縦に並べる（回数の桁もそろえる。ドロップは親の下）
+function hsetsHTML(day) {
+  const val = setLineOf(day);
+  const row = (n, v, c) => "<em" + (c ? ' class="' + c + '"' : "") + ">" + n + "</em><span" + (c ? ' class="dr"' : "") + ">" + v + "</span>";
+  return mains(day).map((m, i) => {
+    const dr = day.filter(x => x.dropOf === m.id);
+    return row(i + 1, val(m)) + dr.map((x, k) => row("", val(x), k ? "dr dr2" : "dr")).join("");
+  }).join("");
+}
+// これまでの記録：左に日付と何日前、右に一番重いセットとセット数。タップでその日の全セットを開く
+function histRows(all) {
+  setDec(all.flatMap(x => x.all));
+  return all.slice().reverse().map(({ d, rs, all: day }) => {
+    const t = best(rs), open = S.rowOpen === d, nd = day.length - rs.length;
+    return '<div class="hrow' + (open ? " open" : "") + '" data-a="rowx" data-v="' + d + '"><span class="c-l"><b>' + md(d) + '</b><span class="muted">' + ago(d) + '</span></span><span class="c-rt"><b>' + weightText(t.weight) + " × " + t.reps + '回</b><span class="muted">' + rs.length + "セット" + (nd ? "＋ドロップ" + nd : "") + '<i class="chev">›</i></span>' +
+      (open ? '<span class="hsets">' + hsetsHTML(day) + "</span>" : "") + "</span></div>";
+  }).join("");
+}
+function renderTrend() {
+  if (!part(S.trPart)) S.trPart = S.part || data.lastPart || data.parts[0].name;
+  const P = part(S.trPart);
+  if (!P.exercises.includes(S.trEx)) S.trEx = P.exercises[0] || null;
+  const ex = S.trEx, LT = !!S.trLight, gm = S.gm;
+  tint($("v-trend"), P.color);
+  if (P.cardio) { trendCardio(P, ex); return; }
+  let h = trendHead(P, ex);
+  const all = ex ? daySets(ex, LT) : [], nSet = Math.max(0, ...all.map(x => x.rs.length));
+  const hasDrop = all.some(x => x.all.length > x.rs.length);
+  if (S.setSel === "drop" ? !hasDrop : S.setSel != null && S.setSel >= nSet) S.setSel = null;
+  const DM = S.setSel === "drop", unit = "kg";   // DM：ドロップだけのグラフ
+  const pts = ex ? (DM ? dropSeries(ex, LT) : series(ex, gm, LT, S.setSel)) : [];
+  h += '<div class="card"><div class="tophd"><span class="muted">' + (DM ? "ドロップのボリューム（最高）" : (gm === "rm" ? "推定1RM（最高）" : "最大重量") + (S.setSel != null ? "・" + (S.setSel + 1) + "セット目" : "")) + '</span><button class="ltc' + (LT ? " on" : "") + '" data-a="trlight" aria-pressed="' + LT + '">軽め</button></div>';
+  if (!pts.length) { $("v-trend").innerHTML = h + '<p class="empty" style="margin:8px 0 0">' + (LT ? "軽めの" : "") + "記録なし</p></div>"; return; }
+  const tp = topOf(pts);
+  h += '<div class="bigrow"><div class="big">' + tp.v + "<small>" + unit + "</small></div>" + (gm === "max" && !DM ? '<span class="side">× ' + tp.r + "回</span>" : "") + "</div>";
+  if (pts.length > 1) h += '<div class="growth" id="growth"></div>';
+  const opts = Array.from({ length: nSet }, (_, k) => k).filter(k => all.some(x => x.rs[k]));   // 記録があるセット目だけ
+  h += '<div class="segwrap"><div class="ssrow"><label class="setsel"><span class="sv">' + (DM ? "ドロップセット" : S.setSel == null ? "全セット" : (S.setSel + 1) + "セット目") + '</span><select id="setSel" aria-label="セットの切り替え">' + (hasDrop ? '<option value="drop"' + (DM ? " selected" : "") + ">ドロップセット</option>" : "") + '<option value=""' + (S.setSel == null ? " selected" : "") + ">全セット</option>" + opts.map(k => '<option value="' + k + '"' + (S.setSel === k ? " selected" : "") + ">" + (k + 1) + "セット目</option>").join("") + "</select>" +
+    '<svg class="ic2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></label></div>' +
+    (DM ? ""
+      : '<div class="seg">' + [["max", "最大重量"], ["rm", "推定1RM"]].map(([k, n]) => '<button class="' + (gm === k ? "on" : "") + '" data-a="gm" data-v="' + k + '">' + n + "</button>").join("") + "</div>") + "</div>";
+  h += '<div id="chart"></div></div>';
+  h += HIST_HEAD + '<div class="hlist">' + histRows(all) + "</div>";
+  $("v-trend").innerHTML = h;
+  drawChart(pts, DM ? "drop" : gm, unit);
+}
+// グラフ：1回ごとに一定の間隔で並べ、横スクロールで過去を見る（縦軸は固定）
+// 最大重量のときは、点を丸にして中に回数を書く（回数が多いほど大きい）
+// gm：グラフの種類（"max"／"rm"／"drop"／"cardio"）、unit：伸びに付ける単位
+function drawChart(pts, gm, unit) {
+  const el = $("chart"); if (!el) return;
+  const reps = gm === "max", W0 = el.clientWidth || 300, H = 214, T = reps ? 34 : 24, B = 24, AX = 30, GAP = 48, PAD = 22;
+  const PW = Math.max(W0 - AX, (pts.length - 1) * GAP + PAD * 2), LB = H - B;
+  const vs = pts.map(p => p.v); let lo = Math.min(...vs), hi = Math.max(...vs); if (lo === hi) { lo -= 5; hi += 5; }
+  const pv = (hi - lo) * .12; lo -= pv; hi += pv;
+  const x = i => pts.length === 1 ? PW / 2 : PAD + (PW - PAD * 2) * i / (pts.length - 1), y = v => T + (LB - 8 - T) * (1 - (v - lo) / (hi - lo));
+  const rs = pts.map(p => p.r), rLo = Math.min(...rs), rHi = Math.max(...rs);
+  let ax = '<svg class="ax" width="' + AX + '" height="' + H + '">', s = '<svg width="' + PW + '" height="' + H + '"><defs><linearGradient id="gf" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--accent);stop-opacity:.28"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient></defs>';
+  for (let g = 0; g <= 3; g++) { const v = lo + (hi - lo) * g / 3, gy = y(v); s += '<line x1="0" x2="' + PW + '" y1="' + gy + '" y2="' + gy + '" style="stroke:var(--line)"/>'; ax += '<text x="' + (AX - 6) + '" y="' + (gy + 3) + '" text-anchor="end">' + Math.round(v) + "</text>"; }
+  s += '<g id="refm" style="display:none"><line y1="14" y2="' + LB + '" style="stroke:var(--text);stroke-width:1.2;stroke-dasharray:3 3;opacity:.5"/><path class="rlm" d="M-5 4h10l-5 7z"/></g>';
+  const line = pts.map((p, i) => x(i).toFixed(1) + "," + y(p.v).toFixed(1)).join(" ");
+  if (pts.length > 1) s += '<polygon style="fill:url(#gf)" points="' + x(0) + "," + LB + " " + line + " " + x(pts.length - 1) + "," + LB + '"/>';
+  s += '<polyline style="fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round" points="' + line + '"/>';
+  let prevM = "";
+  pts.forEach((p, i) => {
+    const m = p.d.slice(0, 7), cx = x(i), cy = y(p.v);
+    if (reps) {
+      const rad = 8 + (rHi > rLo ? (p.r - rLo) / (rHi - rLo) : .5) * 5;
+      s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + rad + '" style="fill:var(--accent);stroke:var(--card);stroke-width:2"/><text class="in" x="' + cx + '" y="' + (cy + 3.5) + '" text-anchor="middle">' + p.r + "</text>";
+      s += '<text class="vl" x="' + cx + '" y="' + (cy - rad - 5) + '" text-anchor="middle">' + p.v + "</text>";
+    } else s += '<circle cx="' + cx + '" cy="' + cy + '" r="3.5" style="fill:var(--card);stroke:var(--accent);stroke-width:2"/><text class="vl" x="' + cx + '" y="' + (cy - 9) + '" text-anchor="middle">' + p.v + "</text>";
+    s += '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle"' + (m !== prevM ? ' class="mo"' : "") + ">" + (m !== prevM ? md(p.d) : p.d.slice(8).replace(/^0/, "")) + "</text>";
+    prevM = m;
+  });
+  el.innerHTML = '<div class="cw">' + ax + "</svg>" + '<div class="cs">' + s + "</svg></div></div>";
+  const cs = el.querySelector(".cs"); cs.scrollLeft = cs.scrollWidth;   // 最新が見える位置から始める
+  if (pts.length < 2) return;
+  // 基準の▼：ふだんは見えている範囲の左端の点に付き、そこからの伸びを出す
+  // 点をタップするとその点に固定する（スクロールしても動かない）。同じ点か最新の点をタップすると、左端に付く動きに戻す
+  // （グラフを描き直すと固定は解ける。「これまでの記録」の行の開閉では描き直さない）
+  let last = -1, raf = 0, pin = null;
+  const place = i => {
+    if (i === last) return; last = i;
+    const g = el.querySelector("#refm"); g.style.display = ""; g.classList.toggle("pin", pin != null);
+    g.querySelector("line").setAttribute("x1", x(i)); g.querySelector("line").setAttribute("x2", x(i)); g.querySelector("path").setAttribute("transform", "translate(" + x(i) + ",0)");
+    $("growth").innerHTML = growthHTML(pts, i, gm, unit);
+  };
+  const upd = () => {
+    raf = 0; if (pin != null) return;
+    let i = pts.findIndex((p, k) => x(k) >= cs.scrollLeft + 8); if (i < 0) i = pts.length - 1;
+    place(Math.min(i, pts.length - 2));
+  };
+  cs.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(upd); }, { passive: true });
+  cs.addEventListener("click", e => {
+    const px = e.clientX - cs.querySelector("svg").getBoundingClientRect().left;
+    let i = 0; pts.forEach((p, k) => { if (Math.abs(x(k) - px) < Math.abs(x(i) - px)) i = k; });
+    if (Math.abs(x(i) - px) > GAP / 2) return;   // 点から離れた所は何もしない
+    last = -1;
+    if (pin === i || i === pts.length - 1) { pin = null; upd(); } else { pin = i; place(i); }
+  });
+  upd();
+}
+
+// ---- AIに相談する用：記録をJSONでコピー ----
+const NOTE = "筋トレの記録です。重量はkg。light が true の日は意図的に軽めにした日です（通常の日と分けて見てください）。セットは行った順です。drops はそのセットから重量を落として続けたドロップセットです。有酸素は sessions に、時間（minutes：分）・負荷レベル（level）・消費カロリー（kcal：マシン表示の値）を入れています。";
+// セットをJSONに：ドロップは親セットの drops にまとめる
+const setsJSON = rs => mains(rs).map(m => { const o = { weight: m.weight, reps: m.reps }, dr = rs.filter(x => x.dropOf === m.id); if (dr.length) o.drops = dr.map(x => ({ weight: x.weight, reps: x.reps })); return o; });
+// 月の記録（ホーム）：日付 → 部位 → 種目 → セット
+function monthJSON(y, m) {
+  const pre = y + "-" + pad(m + 1) + "-", days = [...new Set(data.records.concat(data.cardio).filter(r => r.date.startsWith(pre)).map(r => r.date))].sort();
+  return {
+    note: NOTE, range: y + "年" + (m + 1) + "月",
+    days: days.map(d => ({
+      date: d,
+      parts: partsOn(d).map(p => ({
+        part: p.name,
+        exercises: p.cardio ? p.exercises.filter(e => cardioOn(d, e).length).map(e => ({ name: e, sessions: cardioOn(d, e).map(cardioJSON) })) : p.exercises.filter(e => onDate(d, e).length).map(e => ({ name: e, light: isLightEx(d, e), sets: setsJSON(onDate(d, e)) }))
+      }))
+    }))
+  };
+}
+// 種目の記録（推移）：種目 → 日付 → セット
+const since3m = () => { const t = new Date(); t.setMonth(t.getMonth() - 3); return ymd(t); };   // 直近3か月
+const exSessions = ex => { const s = since3m(); if (isCardio(ex)) return data.cardio.filter(r => r.exercise === ex && r.date >= s).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).map(r => ({ date: r.date, ...cardioJSON(r) })); return daySets(ex, false).concat(daySets(ex, true)).filter(x => x.d >= s).sort((a, b) => a.d < b.d ? -1 : 1)
+  .map(({ d, rs, all }) => ({ date: d, light: isLight(rs[0]), sets: setsJSON(all) })); };
+function exJSON(ex) { const P = partOf(ex); return { note: NOTE, range: P.name + " / " + ex + "（直近3か月）", part: P.name, exercise: ex, sessions: exSessions(ex) }; }
+function partJSON(name) { const P = part(name); return { note: NOTE, range: P.name + "の全種目（直近3か月）", part: P.name, exercises: P.exercises.map(e => ({ name: e, sessions: exSessions(e) })).filter(x => x.sessions.length) }; }
+// クリップボードへ。Scriptable では Pasteboard（iPhoneのクリップボード）に入れてもらう
+function copyJSON(obj, msg) {
+  const text = JSON.stringify(obj, null, 1).replace(/\{\s*"weight": ([\d.]+),\s*"reps": (\d+)\s*\}/g, '{"weight":$1,"reps":$2}');   // セットは1行にまとめて短くする
+  const fallback = () => { try { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); const ok = document.execCommand("copy"); t.remove(); return ok; } catch (_) { return false; } };
+  const done = ok => ok ? toast(msg) : toast("コピーできませんでした", true);
+  try { navigator.clipboard.writeText(text).then(() => done(true), () => done(fallback())); } catch (_) { done(fallback()); }
+}
+function openCopyMenu() {
+  const P = part(S.trPart), ex = S.trEx;
+  showSheet("<h2>直近3か月の記録をコピー</h2>" +
+    (ex ? '<button class="go" data-a="cpex" style="margin-top:8px">' + esc(ex) + "</button>" : "") +
+    '<button class="go ghost" data-a="cppart">' + esc(P.name) + "の全種目</button>");
+  tint($("sheet"), P.color);
+}
+
+// ---- 下から出るシート（日付の詳細／色の設定など） ----
+function showSheet(html) { $("sheet").style.removeProperty("--accent"); $("sheet").style.removeProperty("--soft"); $("sheet").innerHTML = '<div class="grab"></div>' + html; $("sheet").classList.add("on"); $("scrim").classList.add("on"); }
+function openSheet(d) {
+  if (S.sheet !== d) S.dOpen = {};   // 別の日を開いたら、種目は全部閉じた状態から
+  S.sheet = d;
+  const rs = onDate(d), g = groupBy(rs, "exercise");
+  showSheet("<h2>" + jdate(d) + partsOn(d).map(p => partLight(d, p) ? '<span class="pill lt" style="--pc:' + p.color + ";color:" + p.color + '">' + esc(p.name) + "・軽め</span>" : '<span class="pill" style="background:' + p.color + '">' + esc(p.name) + "</span>").join("") + "</h2>" +
+    (rs.length ? '<div style="margin-bottom:10px">' + Object.keys(g).map(e => { const sp = specOf(g[e]);
+      const op = !!S.dOpen[e];
+      return '<div class="drow' + (op ? " open" : "") + '" data-a="dex" data-v="' + esc(e) + '"><b>' + esc(e) + '</b><span class="dright"><span class="muted">' + mains(g[e]).length + "セット" + (g[e].length > mains(g[e]).length ? "＋ドロップ" + (g[e].length - mains(g[e]).length) : "") + '<i class="chev">›</i></span>' +
+        (op ? '<span class="dsets">' + ordered(g[e]).map(r => "<span>" + (r.dropOf ? "└ " : "") + setText(r, sp, "×") + "</span>").join("") + "</span>" : "") + "</span></div>"; }).join("") + "</div>" : (cardioOn(d).length ? "" : '<p class="empty">この日の記録はありません</p>')) + sheetCardio(d) +
+    (d <= today() ? '<button class="go" data-a="sheetlog">' + (rs.length || cardioOn(d).length ? "この日の記録を編集" : "この日の記録をつける") + "</button>" : ""));
+}
+function openColors() {
+  S.sheet = null;
+  showSheet('<h2>色の設定</h2><p class="muted" style="margin:0 0 6px">カレンダーの●の色を選べます（軽めの日は白抜き）</p>' + data.parts.map((p, k) =>
+    '<div class="crow"><span class="cl"><i style="background:' + p.color + '"></i>' + esc(p.name) + '</span><div class="sw">' + SWATCH.map(c =>
+      '<button data-a="setcol" data-k="' + k + '" data-v="' + c + '" aria-label="' + c + '" style="background:' + c + '"' + (p.color === c ? ' class="on"' : "") + "></button>").join("") + "</div></div>").join(""));
+}
+function closeSheet() { S.sheet = null; $("sheet").classList.remove("on"); $("scrim").classList.remove("on"); }
+
+// ---- スワイプ操作 ----
+let lastDrag = -1e9;
+function gesture(el, o) {
+  let g = null;
+  const down = (x, y, t, target) => { const c = o.start(target); if (c) g = { c, x, y, t, lock: null, dx: 0, dy: 0 }; };
+  const mv = (x, y, ev) => {
+    if (!g) return; const dx = x - g.x, dy = y - g.y;
+    if (!g.lock) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; const hz = Math.abs(dx) > Math.abs(dy); g.lock = (o.axis === "y" ? !hz && (!o.downOnly || dy > 0) : hz) ? "ok" : "no"; }
+    if (g.lock !== "ok") return; if (ev.cancelable) ev.preventDefault();
+    g.dx = dx; g.dy = dy; o.move(g.c, dx, dy);
+  };
+  const up = t => { if (!g) return; const k = g; g = null; if (k.lock === "ok") { lastDrag = performance.now(); o.end(k.c, k.dx, k.dy, (o.axis === "y" ? k.dy : k.dx) / Math.max(1, t - k.t)); } };
+  el.addEventListener("touchstart", e => { const p = e.touches[0]; down(p.clientX, p.clientY, e.timeStamp, e.target); }, { passive: true });
+  el.addEventListener("touchmove", e => { const p = e.touches[0]; mv(p.clientX, p.clientY, e); }, { passive: false });
+  el.addEventListener("touchend", e => up(e.timeStamp));
+  el.addEventListener("touchcancel", e => up(e.timeStamp));
+  el.addEventListener("mousedown", e => {
+    if (e.button) return; down(e.clientX, e.clientY, e.timeStamp, e.target);
+    const m = ev => mv(ev.clientX, ev.clientY, ev), u = ev => { removeEventListener("mousemove", m); removeEventListener("mouseup", u); up(ev.timeStamp); };
+    addEventListener("mousemove", m); addEventListener("mouseup", u);
+  });
+}
+// 記録画面：右へスワイプで前の日、左へスワイプで次の日（今日より先へは進まない）。ホームへは左上の ‹ で戻る
+function shiftDay(k) {
+  const d = parse(S.logDate); d.setDate(d.getDate() + k);
+  S.logDate = ymd(d); S.pvOpen = false; S.edit = null; prefill(); renderLog();
+  const b = $("logbody"); b.classList.add(k > 0 ? "in-l" : "in-r");
+}
+gesture($("v-log"), {
+  axis: "x",
+  start: t => S.cur === "log" && !S.edit && !t.closest(".hscroll,.ptabs,input") ? $("logbody") : null,
+  move: (b, dx) => { const stop = dx < 0 && S.logDate >= today(); b.classList.add("drag"); b.style.transform = "translateX(" + (stop ? dx * .2 : dx) + "px)"; b.style.opacity = 1 - Math.min(.5, Math.abs(dx) / 500); },
+  end: (b, dx, dy, vel) => {
+    b.classList.remove("drag"); b.style.transform = ""; b.style.opacity = "";
+    if (!(Math.abs(dx) > 80 || Math.abs(vel) > .45)) return;
+    if (dx > 0) shiftDay(-1); else if (S.logDate < today()) shiftDay(1);
+  }
+});
+// 部位・種目を長押しで編集モード（揺れる・✕で削除）、そのままドラッグで並べ替え
+{
+  const v = $("v-log"); let st = null;
+  const listOf = kind => kind === "part" ? data.parts : part(S.part).exercises;
+  const begin = (x, y, target) => {
+    if (S.cur !== "log" || target.closest(".x")) return;
+    const it = target.closest("[data-i]"), box = it && it.parentElement;
+    if (!it || !box.dataset.kind) return;
+    if (st) clearTimeout(st.timer);   // 2本目の指が触れたときに、前の長押しのタイマーを残さない
+    const was = box.classList.contains("editing");
+    st = { it, box, x, y, dx: 0, active: was, was, dragging: false, timer: null };
+    // 編集中は少し（0.2秒）押さえてからつかむ。すぐ動かしたときは列の横スクロールになる
+    st.timer = setTimeout(() => { if (!st) return; if (!st.active) { st.active = true; S.edit = box.dataset.kind; box.classList.add("editing"); } startDrag(); }, was ? 200 : 450);
+  };
+  // つかんだまま列の端に寄せると、指を止めていても列が流れ続ける
+  const tick = () => {
+    if (!st || !st.dragging) return;
+    const r = st.box.getBoundingClientRect(), x = st.lastX; let sp = 0;
+    if (x > r.right - 48) sp = Math.min(14, 3 + (x - (r.right - 48)) / 3); else if (x < r.left + 48) sp = -Math.min(14, 3 + ((r.left + 48) - x) / 3);
+    if (sp) { st.box.scrollLeft += sp; st.dx = (st.lastX - st.x) + (st.box.scrollLeft - st.sl0); st.it.style.transform = "translateX(" + st.dx + "px) scale(1.06)"; shove(); }
+    requestAnimationFrame(tick);
+  };
+  // つかんだボタンが入る位置
+  const target = s => { const i = +s.it.dataset.i, cx = s.centers[i] + s.dx; return s.centers.filter((c, k) => k !== i && c < cx).length; };
+  // 重なったほかのボタンを、つかんだボタンの幅だけ押し出してよけさせる
+  const shove = () => {
+    const i = +st.it.dataset.i, j = target(st), w = st.widths[i] + 8;
+    st.els.forEach((e, k) => { if (k === i) return; e.style.transform = (i < j && k > i && k <= j) ? "translateX(" + (-w) + "px)" : (j < i && k >= j && k < i) ? "translateX(" + w + "px)" : ""; });
+  };
+  const startDrag = () => {
+    st.dragging = true; st.sl0 = st.box.scrollLeft; st.lastX = st.x; requestAnimationFrame(tick);
+    st.els = [...st.box.querySelectorAll(":scope > [data-i]")];
+    st.centers = st.els.map(e => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; });
+    st.widths = st.els.map(e => e.getBoundingClientRect().width);
+    st.box.classList.add("dragmode"); st.it.classList.add("dragging"); st.it.style.transform = "scale(1.06)";
+  };
+  const move = (x, y, ev) => {
+    if (!st) return; const dx = x - st.x, dy = y - st.y;
+    if (!st.dragging) { if (Math.abs(dx) > 8 || Math.abs(dy) > 8) { clearTimeout(st.timer); st = null; } return; }
+    if (ev.cancelable) ev.preventDefault();
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) st.moved = true;
+    st.lastX = x; st.dx = dx + (st.box.scrollLeft - st.sl0);
+    st.it.style.transform = "translateX(" + st.dx + "px) scale(1.06)"; shove();
+  };
+  const end = () => {
+    if (!st) return; clearTimeout(st.timer); const s = st; st = null;
+    if (!s.dragging) return;   // つかむ前に離した＝ふつうのタップ（編集中なら名前の変更へ）
+    lastDrag = performance.now();
+    const i = +s.it.dataset.i, j = target(s);
+    if (j !== i) { const arr = listOf(s.box.dataset.kind); arr.splice(j, 0, arr.splice(i, 1)[0]); persist(); }
+    renderLog();
+    // 編集中に、つかんだけれど動かさずに離した＝ゆっくりめのタップ。名前の変更・部位の移動を開く（0.2秒を超えて押すと何も起きない、を防ぐ）
+    if (s.was && !s.moved) openEditItem(s.box.dataset.kind, i);
+  };
+  v.addEventListener("touchstart", e => { const p = e.touches[0]; begin(p.clientX, p.clientY, e.target); }, { passive: true });
+  v.addEventListener("touchmove", e => { const p = e.touches[0]; move(p.clientX, p.clientY, e); }, { passive: false });
+  v.addEventListener("touchend", end); v.addEventListener("touchcancel", end);
+  v.addEventListener("mousedown", e => {
+    if (e.button) return; begin(e.clientX, e.clientY, e.target);
+    const m = ev => move(ev.clientX, ev.clientY, ev), u = () => { removeEventListener("mousemove", m); removeEventListener("mouseup", u); end(); };
+    addEventListener("mousemove", m); addEventListener("mouseup", u);
+  });
+}
+// ---- 名前の変更・部位の移動（編集中に部位や種目をタップ） ----
+function openEditItem(kind, i) {
+  const isEx = kind === "ex", P = part(S.part), name = isEx ? P.exercises[i] : data.parts[i].name;
+  S.sheet = null; S.editItem = { kind, i, name };
+  let html = "<h2>" + (isEx ? "種目" : "部位") + 'の編集</h2><div class="addrow" style="margin:10px 0 14px"><input id="renameIn" value="' + esc(name) + '" enterkeyhint="done" aria-label="名前"><button data-a="renameok">変更</button></div>';
+  if (isEx && data.parts.some(p => p.name !== P.name && !p.cardio === !P.cardio)) html += '<p class="muted" style="margin:0 0 8px">部位を移動</p><div class="mvparts">' + data.parts.filter(p => p.name !== P.name && !p.cardio === !P.cardio).map(p => '<button data-a="mvex" data-v="' + esc(p.name) + '" style="--pc:' + p.color + '">' + esc(p.name) + "へ</button>").join("") + "</div>";
+  showSheet(html); tint($("sheet"), isEx ? P.color : data.parts[i].color);
+}
+function renameItem() {
+  const it = S.editItem; if (!it) return;
+  const n = ($("renameIn").value || "").trim(), old = it.name;
+  if (!n || n === old) { closeSheet(); return; }
+  if (it.kind === "ex") {
+    if (partOf(n)) { toast("「" + n + "」はすでにあります", true); return; }
+    const P = partOf(old); P.exercises[P.exercises.indexOf(old)] = n;
+    data.records.forEach(r => { if (r.exercise === old) r.exercise = n; }); data.cardio.forEach(r => { if (r.exercise === old) r.exercise = n; });   // これまでの記録も新しい名前に
+    data.trash.forEach(t => { if (t.type === "set" || t.type === "cset") [t.record].concat(t.drops || []).forEach(x => { if (x.exercise === old) x.exercise = n; }); });
+    Object.keys(data.light).forEach(d => { data.light[d] = data.light[d].map(x => x === old ? n : x); });   // 軽めの印も新しい名前に
+    if (data.lastEx === old) data.lastEx = n; if (S.ex === old) S.ex = n; if (S.trEx === old) S.trEx = n;
+  } else {
+    if (part(n)) { toast("「" + n + "」はすでにあります", true); return; }
+    part(old).name = n;
+    data.trash.forEach(t => { if (t.type === "ex" && t.part === old) t.part = n; });
+    if (data.lastPart === old) data.lastPart = n; if (S.part === old) S.part = n; if (S.trPart === old) S.trPart = n;
+  }
+  persist(); closeSheet(); renderLog(); toast("名前を変更しました");
+}
+function moveExercise(to) {
+  const it = S.editItem; if (!it) return;
+  const from = partOf(it.name), T = part(to); if (!from || !T) return;
+  from.exercises.splice(from.exercises.indexOf(it.name), 1); T.exercises.push(it.name);
+  if (S.ex === it.name) { S.ex = from.exercises[0] || null; prefill(); }
+  persist(); closeSheet(); renderLog(); toast("「" + it.name + "」を" + to + "へ移動しました");
+}
+
+function askRemove(kind, i) {
+  const name = kind === "part" ? data.parts[i].name : part(S.part).exercises[i];
+  const exs = kind === "part" ? data.parts[i].exercises : [name], n = data.records.concat(data.cardio).filter(r => exs.includes(r.exercise)).length;
+  if (kind === "part" && data.parts.length === 1) { toast("部位は1つ以上必要です", true); return; }
+  showSheet("<h2>「" + esc(name) + "」を削除しますか？</h2><p class=\"muted\" style=\"margin:0 0 14px\">" + (kind === "part" ? "この部位の種目と、" : "") + "記録 " + n + "件も削除されます。<br>削除してから7日間は復元できます。</p>" +
+    '<button class="go danger" data-a="rmok" data-kind="' + kind + '" data-i="' + i + '">削除する</button><button class="go ghost" data-a="scrim">キャンセル</button>');
+}
+// 種目の軽めの印を取り出して消す（ゴミ箱に一緒に入れて、復元のときに戻す）
+function takeLight(exs) {
+  const out = {};
+  Object.keys(data.light).forEach(d => { const hit = data.light[d].filter(e => exs.includes(e)); if (hit.length) { out[d] = hit; data.light[d] = data.light[d].filter(e => !exs.includes(e)); if (!data.light[d].length) delete data.light[d]; } });
+  return out;
+}
+const putLight = m => Object.keys(m || {}).forEach(d => { data.light[d] = [...new Set((data.light[d] || []).concat(m[d]))]; });
+// 種目の記録を取り出して消す（ゴミ箱に一緒に入れる）
+function takeRecords(P, exs) {
+  const k = storeOf(P), out = data[k].filter(r => exs.includes(r.exercise));
+  data[k] = data[k].filter(r => !exs.includes(r.exercise));
+  return out;
+}
+function doRemove(kind, i) {
+  if (kind === "part") {
+    const P = data.parts.splice(i, 1)[0];
+    toTrash("part", { index: i, part: P, records: takeRecords(P, P.exercises), lightOf: takeLight(P.exercises) });
+    if (S.part === P.name) pickPart(data.parts[0].name);
+  } else {
+    const P = part(S.part), name = P.exercises.splice(i, 1)[0];
+    toTrash("ex", { part: P.name, index: i, name, records: takeRecords(P, [name]), lightOf: takeLight([name]) });
+    if (S.ex === name) { S.ex = P.exercises[0] || null; prefill(); }
+  }
+  persist(); closeSheet(); renderLog(); toast("削除しました");
+}
+
+// ---- 最近削除した項目（7日間で自動的に消える） ----
+const TRASH_DAYS = 7;
+const daysSince = s => Math.round((parse(today()) - parse(s)) / 864e5);
+function purgeTrash() { data.trash = data.trash.filter(t => daysSince(t.when) < TRASH_DAYS); }
+function toTrash(type, payload) { data.trash.unshift({ id: newId(5), type, when: today(), ...payload }); }
+function trashLabel(t) {
+  if (t.type === "cset") return ["有酸素", esc(t.record.exercise) + "　" + cardioText(t.record) + "・" + t.record.kcal + "kcal（" + md(t.record.date) + "）"];
+  if (t.type === "set") return [t.record.dropOf ? "ドロップ" : "セット", esc(t.record.exercise) + "　" + t.record.weight + "kg×" + t.record.reps + "回" + (t.drops && t.drops.length ? "＋ドロップ" + t.drops.length : "") + "（" + md(t.record.date) + "）"];
+  if (t.type === "ex") return ["種目", esc(t.name) + "（" + esc(t.part) + "・記録" + t.records.length + "件）"];
+  return ["部位", esc(t.part.name) + "（種目" + t.part.exercises.length + "・記録" + t.records.length + "件）"];
+}
+function openTrash() {
+  purgeTrash();
+  showSheet("<h2>最近削除した項目</h2><p class=\"muted\" style=\"margin:0 0 6px\">" + TRASH_DAYS + "日経過後に完全削除されます</p>" +
+    (data.trash.length ? '<div class="tlist">' + data.trash.map(t => { const [k, l] = trashLabel(t); return '<div class="titem"><div><span class="muted">' + k + "・あと" + (TRASH_DAYS - daysSince(t.when)) + "日</span><b>" + l + '</b></div><button data-a="restore" data-id="' + t.id + '">復元</button></div>'; }).join("") + "</div>" : '<p class="empty">ありません</p>'));
+}
+function restore(id) {
+  const t = data.trash.find(x => x.id === id); if (!t) return;
+  if (t.type === "cset") {
+    if (!partOf(t.record.exercise)) { toast("先に種目「" + t.record.exercise + "」を復元してください", true); return; }
+    data.cardio.push(t.record);
+  } else if (t.type === "set") {
+    if (!partOf(t.record.exercise)) { toast("先に種目「" + t.record.exercise + "」を復元してください", true); return; }
+    if (t.record.dropOf && !data.records.some(r => r.id === t.record.dropOf)) { toast("先に親のセットを復元してください", true); return; }
+    // 元の順番に戻す：1つ前だった記録のすぐ後ろ。先頭だったなら、同じ日・同じ種目の先頭へ。分からなければ最後へ
+    let pos = data.records.length;
+    if (t.after) { const i = data.records.findIndex(r => r.id === t.after); if (i >= 0) pos = i + 1; }
+    else if (t.after === null) { const i = data.records.findIndex(r => r.date === t.record.date && r.exercise === t.record.exercise); if (i >= 0) pos = i; }
+    data.records.splice(pos, 0, t.record, ...(t.drops || []));
+  } else if (t.type === "ex") {
+    const P = part(t.part);
+    if (!P) { toast("先に部位「" + t.part + "」を復元してください", true); return; }
+    if (partOf(t.name)) { toast("「" + t.name + "」はすでにあります", true); return; }
+    P.exercises.splice(Math.min(t.index, P.exercises.length), 0, t.name); data[storeOf(P)].push(...t.records); putLight(t.lightOf);
+  } else {
+    if (part(t.part.name)) { toast("「" + t.part.name + "」はすでにあります", true); return; }
+    data.parts.splice(Math.min(t.index, data.parts.length), 0, t.part); data[storeOf(t.part)].push(...t.records);
+    putLight(t.lightOf);
+  }
+  data.trash = data.trash.filter(x => x !== t); persist();
+  if (S.cur === "log") renderLog(); else renderHome();
+  openTrash(); toast("復元しました");
+}
+purgeTrash();
+
+// ホームのどこでも左右スワイプで月移動
+gesture($("v-home"), {
+  axis: "x",
+  start: () => $("cal"),
+  move: (c, dx) => { c.style.transform = "translateX(" + dx * .6 + "px)"; c.style.opacity = 1 - Math.min(.6, Math.abs(dx) / 300); },
+  end: (c, dx) => { c.style.transform = ""; c.style.opacity = ""; if (Math.abs(dx) > 50) shiftMonth(dx < 0 ? 1 : -1); }
+});
+// シートを下スワイプで閉じる
+gesture($("sheet"), {
+  axis: "y", downOnly: true,
+  start: t => t.closest(".tlist") || $("sheet").scrollTop > 0 ? null : $("sheet"),   // 中身をスクロールしている途中は閉じない
+  move: (s, dx, dy) => { s.classList.add("drag"); s.style.transform = "translateY(" + Math.max(0, dy) + "px)"; },
+  end: (s, dx, dy, vel) => { s.classList.remove("drag"); s.style.transform = ""; if (dy > 80 || vel > .5) closeSheet(); }
+});
+
+// ---- タップ操作 ----
+document.addEventListener("click", e => { if (performance.now() - lastDrag < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener("click", e => {
+  document.querySelectorAll(".trash.confirm").forEach(t => { if (!t.contains(e.target)) { t.classList.remove("confirm"); t.innerHTML = TRASH; } });
+  if (S.edit && S.cur === "log" && !e.target.closest(".editing,.sheet,.scrim")) { S.edit = null; renderLog(); }
+  const b = e.target.closest("[data-a]"); if (!b) return;
+  const a = b.dataset.a, v = b.dataset.v;
+  if (b.closest(".editing") && (a === "part" || a === "ex")) { openEditItem(a, +b.dataset.i); return; }   // 編集中のタップは名前の変更・部位の移動
+  if (a === "open") { if (v === "log") S.logDate = today(); open(v); }
+  else if (a === "back") back();
+  else if (a === "mprev") shiftMonth(-1);
+  else if (a === "mnext") shiftMonth(1);
+  else if (a === "mtoday") { const n = new Date(); S.ym = [n.getFullYear(), n.getMonth()]; renderHome(); }
+  else if (a === "day") openSheet(b.dataset.d);
+  else if (a === "scrim") closeSheet();
+  else if (a === "cpmonth") { const o = monthJSON(S.ym[0], S.ym[1]); o.days.length ? copyJSON(o, (S.ym[1] + 1) + "月の記録をコピーしました（" + o.days.length + "日分）") : toast("この月の記録はありません", true); }
+  else if (a === "cpmenu") openCopyMenu();
+  else if (a === "datamenu") openData();
+  else if (a === "import") $("impfile").click();
+  else if (a === "importok") doImport();
+  else if (a === "export") exportLog();
+  else if (a === "artpick") $("artfile").click();
+  else if (a === "artclear") { localStorage.removeItem(ART); showArt(); closeSheet(); toast("背景の絵を元に戻しました"); }
+  else if (a === "cpex") { closeSheet(); copyJSON(exJSON(S.trEx), S.trEx + "の直近3か月をコピーしました"); }
+  else if (a === "cppart") { closeSheet(); copyJSON(partJSON(S.trPart), S.trPart + "の直近3か月をコピーしました"); }
+  else if (a === "dex") { S.dOpen[v] = !S.dOpen[v]; openSheet(S.sheet); }
+  else if (a === "rm") askRemove(b.dataset.kind, +b.dataset.i);
+  else if (a === "renameok") renameItem();
+  else if (a === "mvex") moveExercise(v);
+  else if (a === "rmok") doRemove(b.dataset.kind, +b.dataset.i);
+  else if (a === "trashlist") openTrash();
+  else if (a === "restore") restore(b.dataset.id);
+  else if (a === "sheetlog") { S.logDate = S.sheet; closeSheet(); open("log", true); }
+  else if (a === "colors") openColors();
+  else if (a === "setcol") { data.parts[+b.dataset.k].color = v; persist(); renderHome(); openColors(); }
+  else if (a === "part") { if (v === S.part) { if (S.adding) { S.adding = null; renderLog(); } return; } S.pvOpen = false; S.adding = null; pickPart(v); renderLog(); }
+  else if (a === "ex") { S.pvOpen = false; S.ex = v; data.lastEx = v; prefill(); renderLog(); }
+  else if (a === "addpart" || a === "addex") { const k = a === "addpart" ? "part" : "ex"; S.adding = S.adding === k ? null : k; renderLog(); if (S.adding) $("newName").focus(); }
+  else if (a === "savepart" || a === "saveex") saveName(a);
+  else if (a === "addcardio") { let n = "有酸素"; for (let k = 2; part(n); k++) n = "有酸素" + k; data.parts.push(cardioPart(n)); S.adding = null; pickPart(n); persist(); renderLog(); }
+  else if (a === "light") {
+    const ex = v || S.ex; if (!ex) return;
+    toggleLight(S.logDate, ex);
+    if (ex === S.ex) { S.pvOpen = false; if (!onDate(S.logDate, ex).length) prefill(); }
+    persist(); renderLog();
+  }
+  else if (a === "step") {
+    const f = b.dataset.f, g = f.charAt(0) === "e" ? f.slice(1) : f, dir = +b.dataset.d, cur = parseFloat(S[f]) || 0; let x = cur + dir * (g === "w" ? 2.5 : g === "cm" ? 5 : g === "ck" ? 10 : 1);   // g：編集用の欄（ew など）も記録用と同じきざみにする
+    // 重量は小数2桁まで残す（66.25 など）。時間は5分きざみの数字に合わせ、−では5分より下げない（手入力した5分未満はそのまま）
+    if (g === "cm") { x = dir > 0 ? Math.floor(cur / 5) * 5 + 5 : Math.ceil(cur / 5) * 5 - 5; if (x < 5) x = Math.min(cur, 5); }
+    x = Math.max(g === "w" || g === "ck" ? 0 : 1, Math.round(x * 100) / 100); S[f] = x; $("in-" + f).value = x; $("in-" + f).style.width = fitW(x);
+  }
+  else if (a === "rec") rec(false);
+  else if (a === "recdrop") rec(true);
+  else if (a === "droptog") { if (S.dropTo) S.dropTo = null; else { const ts = onDate(S.logDate, S.ex), l = ts[ts.length - 1]; if (l) S.dropTo = l.dropOf || l.id; } renderLog(); }
+  else if (a === "pvmore") { S.pvOpen = !S.pvOpen; renderLog(); }
+  else if ((a === "del" || a === "cdel") && !b.classList.contains("confirm")) { b.classList.add("confirm"); b.textContent = "削除"; }   // ゴミ箱の1回目は「削除」の確認に変わる
+  else if (a === "del") {   // 親セットを消すと、つながったドロップも一緒にゴミ箱へ
+    const id = b.dataset.id, x = data.records.find(r => r.id === id); if (!x) return;
+    const drops = data.records.filter(r => r.dropOf === id), same = onDate(x.date, x.exercise), k = same.indexOf(x);
+    toTrash("set", { record: x, drops, after: k > 0 ? same[k - 1].id : null });   // after：同じ日・同じ種目で1つ前の記録（復元で元の順番に戻すため）
+    data.records = data.records.filter(r => r.id !== id && r.dropOf !== id);
+    persist(); renderLog(); toast(drops.length ? "ドロップも一緒に削除しました" : "削除しました");
+  }
+  else if (a === "crec") recCardio();
+  else if (a === "eset" || a === "ecset") openEditRec(b.dataset.id, a === "ecset");
+  else if (a === "esave") saveEditRec();
+  else if (a === "fold") { toggleFold(S.logDate, v); persist(); renderLog(); }
+  else if (a === "cdel") { const id = b.dataset.id, x = data.cardio.find(r => r.id === id); if (!x) return; toTrash("cset", { record: x }); data.cardio = data.cardio.filter(r => r.id !== id); persist(); renderLog(); toast("削除しました"); }
+  else if (a === "cg") { S.cg = v; renderTrend(); }
+  else if (a === "trpart") { S.trPart = v; S.trEx = null; S.rowOpen = null; renderTrend(); }
+  else if (a === "trex") { if (v !== S.trEx) S.rowOpen = null; S.trEx = v; renderTrend(); }
+  else if (a === "gm") { S.gm = v; renderTrend(); }
+  else if (a === "trlight") { S.trLight = !S.trLight; renderTrend(); }
+  else if (a === "rowx") { S.rowOpen = S.rowOpen === v ? null : v; const hl = document.querySelector("#v-trend .hlist"); if (hl && S.trEx) hl.innerHTML = histRows(daySets(S.trEx, !!S.trLight)); else renderTrend(); }
+});
+document.addEventListener("change", e => { if (e.target.id === "setSel") { S.setSel = e.target.value === "" ? null : e.target.value === "drop" ? "drop" : +e.target.value; renderTrend(); } });
+// 数字の入力欄（id が in-w・in-r・in-cm・in-cl・in-ck）なら、S の中の名前を返す
+const numField = el => (/^in-(e?(?:w|r|cm|cl|ck))$/.exec(el.id) || [])[1];
+document.addEventListener("input", e => { const f = numField(e.target); if (f) { S[f] = e.target.value; e.target.style.width = fitW(e.target.value); } });
+// 手入力：数字の欄を押したら中を空にする。何も入れずに閉じたら元の数字に戻す
+document.addEventListener("focusin", e => { if (numField(e.target)) { e.target.dataset.prev = e.target.value; e.target.value = ""; } });
+document.addEventListener("focusout", e => { const f = numField(e.target); if (f && e.target.value === "") { const v = e.target.dataset.prev || ""; e.target.value = v; S[f] = v; e.target.style.width = fitW(v); } });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "newName") saveName(e.target.dataset.save); if (e.key === "Enter" && e.target.id === "renameIn") renameItem(); });
+
+// ---- データの読み込み・書き出し ----
+let incoming = null;
+function openData() {
+  showSheet('<h2>データ</h2><button class="go" data-a="import" style="margin-top:8px">ファイルから読み込む</button><button class="go ghost" data-a="export">ファイルに書き出す</button><button class="go ghost" data-a="artpick">背景の絵を選ぶ</button>' + (localStorage.getItem(ART) ? '<button class="go ghost" data-a="artclear">背景の絵を元に戻す</button>' : ""));
+}
+// 背景の絵：選んだ画像はこの端末の中だけに持つ（公開の置き場所には入れない）。大きい画像は縮めて PNG で持つ
+const ART = "workout-art";
+function showArt() { const a = localStorage.getItem(ART), el = document.querySelector("#v-home .art"); el.style.backgroundImage = a && a.startsWith("data:image/png;base64,") ? 'url("' + a + '")' : ""; }
+$("artfile").addEventListener("change", e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const ng = () => toast("画像を読み込めませんでした", true), rd = new FileReader(), im = new Image();
+  rd.onerror = im.onerror = ng;
+  im.onload = () => {
+    try {
+      const k = Math.min(1, 480 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      localStorage.setItem(ART, c.toDataURL("image/png")); showArt(); closeSheet(); toast("背景の絵を変えました");
+    } catch (_) { ng(); }
+  };
+  rd.onload = () => { im.src = rd.result; };
+  rd.readAsDataURL(f);
+});
+$("impfile").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  incoming = parseLog(await f.text());
+  if (!incoming) { toast("記録のファイルではありません", true); return; }
+  const n = d => d.records.length + (d.cardio || []).length;
+  showSheet("<h2>読み込みますか？</h2><p class=\"muted\" style=\"margin:0 0 14px\">いまの記録 " + n(data) + "件が、ファイルの記録 " + n(incoming) + '件に置き換わります。</p><button class="go" data-a="importok">読み込む</button><button class="go ghost" data-a="scrim">キャンセル</button>');
+});
+function doImport() {
+  if (!incoming) return;
+  try { localStorage.setItem(KEY + ".before-import", JSON.stringify(data)); localStorage.setItem(KEY, JSON.stringify(incoming)); }
+  catch (e) { toast("読み込めませんでした", true); return; }
+  leaving = true; localStorage.removeItem(VIEW); location.reload();
+}
+async function exportLog() {
+  const name = "workout-log-" + today() + ".json", file = new File([JSON.stringify(data)], name, { type: "application/json" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); closeSheet(); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const u = URL.createObjectURL(file), a = document.createElement("a"); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1e4); closeSheet();
+}
+
+// ---- 前に見ていた画面から再開する（iPhone が裏の画面を終わらせていても、同じ日なら続きから） ----
+const VIEW_KEYS = ["cur", "ym", "logDate", "part", "ex", "w", "r", "cm", "cl", "ck", "trPart", "trEx", "trLight", "gm", "cg", "setSel"];
+let leaving = false, shownDay = today();
+function saveView() {
+  if (leaving) return;
+  if (queued) writeLog();
+  try { const v = { day: today() }; VIEW_KEYS.forEach(k => v[k] = S[k]); localStorage.setItem(VIEW, JSON.stringify(v)); } catch (e) {}
+}
+function restoreView() {
+  let v; try { v = JSON.parse(localStorage.getItem(VIEW)); } catch (e) {}
+  if (!v || v.day !== today()) return;
+  if (v.ym) S.ym = v.ym;
+  if (v.cur === "log" && part(v.part) && (!v.ex || part(v.part).exercises.includes(v.ex))) {
+    S.logDate = v.logDate; open("log"); ["part", "ex", "w", "r", "cm", "cl", "ck"].forEach(k => S[k] = v[k]);
+    if (S.ex) data.lastEx = S.ex; data.lastPart = S.part; renderLog();
+  } else if (v.cur === "trend" && part(v.trPart)) {
+    open("trend"); ["trPart", "trEx", "trLight", "gm", "cg", "setSel"].forEach(k => S[k] = v[k]); renderTrend();
+  }
+}
+// 開いたまま日付が変わっていたら、今日の表示を直す
+function onShow() {
+  const t = today(); if (t === shownDay) return;
+  const old = parse(shownDay), now = new Date();
+  if (S.ym[0] === old.getFullYear() && S.ym[1] === old.getMonth()) S.ym = [now.getFullYear(), now.getMonth()];
+  const wasToday = S.logDate === shownDay; shownDay = t;
+  if (wasToday) S.logDate = t;
+  renderHome();
+  if (S.cur === "log" && wasToday) { S.dropTo = null; S.pvOpen = false; closeSheet(); prefill(); renderLog(); }
+}
+document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" ? saveView() : onShow());
+addEventListener("pagehide", saveView);
+document.addEventListener("click", () => setTimeout(saveView, 0));
+
+// ---- 初期表示 ----
+showArt();
+restoreView();
+renderHome();
+if (loadNote) toast(loadNote, true);
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // 端末に、記録を消さないよう頼む
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});       // 電波がなくても開けるように
+}
+</script>
+</body></html>

@@ -36,6 +36,9 @@ input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text}
 #v-home{padding-bottom:calc(16px + env(safe-area-inset-bottom))!important}
 .view,.sheet,.toast{margin-top:env(safe-area-inset-top)}
 .topbar{gap:8px}
+.dhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}.dhead h2{margin:0;flex:none}.dhead span{text-align:right}
+/* 開きたてに iPhone が画面の上をぼかすのを防ぐ：上端に背景色の固定の帯を置く */
+.topcap{position:fixed;top:0;left:0;right:0;height:calc(env(safe-area-inset-top) + 10px);background:var(--bg);z-index:1}
 </style></head><body><div id="app">
 
 <style>
@@ -80,7 +83,7 @@ input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text}
 .art{flex:1;min-height:110px;margin-top:12px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20320%20120%22%3E%3Cg%20fill%3D%22%23888%22%3E%3Crect%20x%3D%2210%22%20y%3D%2255%22%20width%3D%22300%22%20height%3D%2210%22%20rx%3D%225%22/%3E%3Crect%20x%3D%2274%22%20y%3D%2214%22%20width%3D%2220%22%20height%3D%2292%22%20rx%3D%227%22/%3E%3Crect%20x%3D%2250%22%20y%3D%2226%22%20width%3D%2218%22%20height%3D%2268%22%20rx%3D%227%22/%3E%3Crect%20x%3D%2230%22%20y%3D%2240%22%20width%3D%2214%22%20height%3D%2240%22%20rx%3D%226%22/%3E%3Cg%20transform%3D%22translate%28320%200%29%20scale%28-1%201%29%22%3E%3Crect%20x%3D%2274%22%20y%3D%2214%22%20width%3D%2220%22%20height%3D%2292%22%20rx%3D%227%22/%3E%3Crect%20x%3D%2250%22%20y%3D%2226%22%20width%3D%2218%22%20height%3D%2268%22%20rx%3D%227%22/%3E%3Crect%20x%3D%2230%22%20y%3D%2240%22%20width%3D%2214%22%20height%3D%2240%22%20rx%3D%226%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat;opacity:.14}
 </style>
 <section class="view" id="v-home">
-  <div class="topbar"><button class="cpy" data-a="datamenu">データ</button><button class="cpy" data-a="cpmonth" aria-label="この月の記録をコピー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>コピー</button></div>
+  <div class="topcap"></div><div class="topbar"><button class="cpy" data-a="datamenu">データ</button><button class="cpy" data-a="cpmonth" aria-label="この月の記録をコピー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>コピー</button></div>
   <div class="mhead"><button data-a="mprev" aria-label="前の月">‹</button><h1 id="mtitle" data-a="mtoday"></h1><button data-a="mnext" aria-label="次の月">›</button></div>
   <div class="cal" id="cal"></div>
   <div class="calfoot"><button class="legend" id="legend" data-a="colors" aria-label="色の設定"></button></div>
@@ -285,7 +288,7 @@ h3.hh > span{font-weight:600}
 .sw button.on{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--text)}
 .toast{position:absolute;left:50%;top:64px;transform:translate(-50%,-20px);display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:20px;font-size:14px;font-weight:700;opacity:0;transition:.25s;z-index:9;white-space:nowrap;pointer-events:none;--ok:#22b35e;background:color-mix(in srgb,var(--ok) 14%,var(--bg));color:var(--ok)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
-.toast.ng{--ok:#ff3b30}
+.toast.ng{--ok:#ff3b30}.toast.wait{--ok:#8e8e93}.toast.low{top:auto;bottom:calc(24px + env(safe-area-inset-bottom))}
 .toast .ti{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:900;flex:none;background:var(--ok);color:#fff}
 </style>
 <div class="scrim" id="scrim" data-a="scrim"></div>
@@ -420,7 +423,7 @@ function prevSess(ex, d, light) {   // 軽めの日は軽めの前回、通常�
   return { date: last, sets, light: isLight(sets[0]) };
 }
 const dot = (p, d) => partLight(d, p) ? '<i class="ltd" style="--c:' + p.color + '"></i>' : '<i' + (p.cardio ? ' class="cd"' : "") + ' style="background:' + p.color + '"></i>';
-let toastTimer; function toast(m, ng) { const t = $("toast"); t.innerHTML = '<span class="ti">' + (ng ? "!" : "✓") + "</span>" + esc(m); t.classList.toggle("ng", !!ng); t.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 1600); }
+let toastTimer; function toast(m, ng, low) { const t = $("toast"); t.innerHTML = '<span class="ti">' + (ng === "wait" ? "…" : ng ? "!" : "✓") + "</span>" + esc(m); t.classList.toggle("ng", ng === true); t.classList.toggle("wait", ng === "wait"); t.classList.toggle("low", !!low); t.classList.add("on"); clearTimeout(toastTimer); if (ng !== "wait") toastTimer = setTimeout(() => t.classList.remove("on"), 1600); }
 
 function tint(el, c) { el.style.setProperty("--accent", c); el.style.setProperty("--soft", "color-mix(in srgb," + c + " 13%,var(--bg))"); }
 
@@ -1170,9 +1173,10 @@ document.addEventListener("click", e => {
   else if (a === "bkset") openBk();
   else if (a === "bkok") saveBk();
   else if (a === "bknow") sendBk("now");
-  else if (a === "bkoff") { localStorage.removeItem(BK); closeSheet(); toast("自動の控えをやめました"); }
+  else if (a === "bkoff") showSheet('<h2>自動の控えを解除しますか？</h2><p class="muted" style="margin:0 0 14px">もう一度使うには設定コードが必要です。</p><button class="go" data-a="bkoffok">解除する</button><button class="go ghost" data-a="scrim">キャンセル</button>');
+  else if (a === "bkoffok") { localStorage.removeItem(BK); closeSheet(); toast("自動の控えを解除しました"); }
   else if (a === "iconpick") $("iconfile").click();
-  else if (a === "artclear") { localStorage.removeItem(ART); showArt(); closeSheet(); toast("背景の絵を元に戻しました"); }
+  else if (a === "artclear") { localStorage.removeItem(ART); showArt(); closeSheet(); toast("背景アイコンを元に戻しました"); }
   else if (a === "cpex") { closeSheet(); copyJSON(exJSON(S.trEx), S.trEx + "の直近3か月をコピーしました"); }
   else if (a === "cppart") { closeSheet(); copyJSON(partJSON(S.trPart), S.trPart + "の直近3か月をコピーしました"); }
   else if (a === "dex") { S.dOpen[v] = !S.dOpen[v]; openSheet(S.sheet); }
@@ -1239,7 +1243,10 @@ document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id
 let incoming = null;
 function openData() {
   const b = getBk();
-  showSheet('<h2>データ</h2>' + (b.url ? '<p class="muted" style="margin:0 0 4px">最後の控え：' + (b.last ? bkTime(b.last) : "まだありません") + (b.err ? "（" + esc(b.err) + "）" : "") + "</p>" : "") + '<button class="go" data-a="import" style="margin-top:8px">ファイルから読み込む</button><button class="go ghost" data-a="export">ファイルに書き出す</button><button class="go ghost" data-a="artpick">背景の絵を選ぶ</button>' + (localStorage.getItem(ART) ? '<button class="go ghost" data-a="artclear">背景の絵を元に戻す</button>' : "") + '<button class="go ghost" data-a="bkset">自動の控え' + (b.url ? "" : "を設定") + "</button>" + (standalone() ? "" : '<button class="go ghost" data-a="iconpick">アイコンの絵を選ぶ</button>'));
+  const btn = (a, t) => '<button class="go ghost" data-a="' + a + '">' + t + "</button>";
+  showSheet('<div class="dhead"><h2>データ</h2>' + (b.url ? '<span class="muted">最終更新：' + (b.last ? bkTime(b.last) : "まだありません") + (b.err ? "<br>" + esc(b.err) : "") + "</span>" : "") + "</div>" +
+    btn("import", "ファイルから読込") + btn("export", "ファイルを出力") + btn("artpick", "背景アイコンを変更") + (localStorage.getItem(ART) ? btn("artclear", "背景アイコンを元に戻す") : "") +
+    (standalone() ? "" : btn("iconpick", "アプリアイコンを変更")) + btn("bkset", "ドライブの更新"));
 }
 // 背景の絵：選んだ画像はこの端末の中だけに持つ（公開の置き場所には入れない）。大きい画像は縮めて PNG で持つ
 const ART = "workout-art";
@@ -1263,12 +1270,12 @@ pickImage("artfile", ART, (c, im) => {
   const k = Math.min(1, 480 / Math.max(im.width, im.height));
   c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
   c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-}, () => { showArt(); toast("背景の絵を変えました"); });
+}, () => { showArt(); toast("背景アイコンを変更しました"); });
 // 透明なところは iPhone で黒くなるので白を敷き、角が丸く切られても欠けないように少し余白を取る
 pickImage("iconfile", ICON, (c, im) => {
   c.width = c.height = 180; const g = c.getContext("2d"), k = 160 / Math.max(im.width, im.height), w = im.width * k, h = im.height * k;
   g.fillStyle = "#fff"; g.fillRect(0, 0, 180, 180); g.imageSmoothingQuality = "high"; g.drawImage(im, (180 - w) / 2, (180 - h) / 2, w, h);
-}, () => { showIcon(); toast("アイコンの絵を変えました"); });
+}, () => { showIcon(); toast("アプリアイコンを変更しました"); });
 $("impfile").addEventListener("change", async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   incoming = parseLog(await f.text());
@@ -1297,14 +1304,17 @@ const BK = "workout-backup", BK_GAP = 6e5, BK_HIDE = 6e4;
 function getBk() { try { return JSON.parse(localStorage.getItem(BK)) || {}; } catch (e) { return {}; } }
 function setBk(o) { const b = Object.assign(getBk(), o); try { localStorage.setItem(BK, JSON.stringify(b)); } catch (e) {} return b; }
 const bkTime = t => { const d = new Date(t); return (d.getMonth() + 1) + "/" + d.getDate() + " " + d.getHours() + ":" + pad(d.getMinutes()); };
-let bkTimer = 0, bkBusy = false, bkRev = 0;
+let bkTimer = 0, bkBusy = false, bkRev = 0, bkTell = false;   // bkTell：終わったら結果を通知する（「ドライブを更新」を押したとき）
 function bkChanged() { bkRev++; setBk({ dirty: 1 }); bkPlan(); }
 function bkPlan() {
   const b = getBk(); if (!b.url || !b.dirty || bkTimer) return;
   bkTimer = setTimeout(() => { bkTimer = 0; sendBk(); }, Math.max(5000, (b.tried || 0) + BK_GAP - Date.now()));
 }
 async function sendBk(why) {
-  const b = getBk(); if (!b.url || bkBusy || (!b.dirty && why !== "now")) return;
+  const b = getBk(); if (!b.url) return;
+  // 「ドライブを更新」：返事を待たずにすぐ閉じて「更新しています…」を出す。自動で送っている途中なら、その結果を通知する
+  if (why === "now") { bkTell = true; closeSheet(); toast("更新しています…", "wait", true); }
+  if (bkBusy || (!b.dirty && why !== "now")) return;
   if (why === "hide" && Date.now() - (b.tried || 0) < BK_HIDE) return;
   bkBusy = true; const rev = bkRev; let err = "";
   setBk({ tried: Date.now() });
@@ -1312,18 +1322,19 @@ async function sendBk(why) {
   try {
     // keepalive：画面を離れても送り切るため（64KB までしか使えないので、大きいときは付けない）
     const r = await fetch(b.url, { method: "POST", body, signal: ac.signal, credentials: "omit", keepalive: new Blob([body]).size < 6e4 }), j = await r.json();
-    if (!j.ok) err = j.error === "key" ? "合言葉が違います" : "保存できませんでした";
+    if (!j.ok) err = j.error === "key" ? "合言葉が違います" : "更新できませんでした";
   } catch (e) { err = navigator.onLine ? "送れませんでした" : "電波がありません"; }
   clearTimeout(tm); bkBusy = false;
+  const tell = bkTell; bkTell = false;
   if (!getBk().url) return;   // 送っている間にやめた
   if (err) setBk({ err }); else setBk({ err: "", last: Date.now(), dirty: rev === bkRev ? 0 : 1 });
-  if (why === "now") { closeSheet(); toast(err || "控えを保存しました", !!err); }
+  if (tell) toast(err || "更新しました", !!err, true);
   if (document.visibilityState === "visible") bkPlan();
 }
 function openBk() {
   const b = getBk();
-  if (b.url) { showSheet('<h2>自動の控え</h2><button class="go" data-a="bknow" style="margin-top:8px">いま控える</button><button class="go ghost" data-a="bkoff">やめる</button>'); return; }
-  showSheet('<h2>自動の控え</h2><div class="addrow" style="margin:10px 0 14px"><input id="bkIn" placeholder="設定コード" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="設定コード"><button data-a="bkok">設定</button></div>');
+  if (b.url) { showSheet('<h2>ドライブの更新</h2><button class="go" data-a="bknow" style="margin-top:8px">ドライブを更新</button><button class="go ghost" data-a="bkoff">自動の控えを解除</button><button class="go ghost" data-a="scrim">閉じる</button>'); return; }
+  showSheet('<h2>ドライブの更新</h2><div class="addrow" style="margin:10px 0 14px"><input id="bkIn" placeholder="設定コード" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="設定コード"><button data-a="bkok">設定</button></div>');
 }
 function saveBk() {
   const m = /^(https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec)#([0-9a-f]{64})$/.exec($("bkIn").value.trim());
@@ -1371,7 +1382,7 @@ showIcon();
 restoreView();
 renderHome();
 if (loadNote) toast(loadNote, true);
-{ const b = getBk(); if (b.url && b.dirty) { if (!loadNote && b.last && Date.now() - b.last > 3 * 864e5) toast("3日以上、控えができていません", true); sendBk(); } }
+{ const b = getBk(); if (b.url && b.dirty) { if (!loadNote && b.last && Date.now() - b.last > 3 * 864e5) toast("3日以上、ドライブを更新できていません", true); sendBk(); } }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // 端末に、記録を消さないよう頼む
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});       // 電波がなくても開けるように
 }

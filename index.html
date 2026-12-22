@@ -293,6 +293,7 @@ h3.hh > span{font-weight:600}
 <div class="toast" id="toast"></div>
 <input type="file" id="impfile" accept=".json,application/json" hidden>
 <input type="file" id="artfile" accept="image/*" hidden>
+<input type="file" id="iconfile" accept="image/*" hidden>
 
 </div>
 
@@ -1166,6 +1167,7 @@ document.addEventListener("click", e => {
   else if (a === "importok") doImport();
   else if (a === "export") exportLog();
   else if (a === "artpick") $("artfile").click();
+  else if (a === "iconpick") $("iconfile").click();
   else if (a === "artclear") { localStorage.removeItem(ART); showArt(); closeSheet(); toast("背景の絵を元に戻しました"); }
   else if (a === "cpex") { closeSheet(); copyJSON(exJSON(S.trEx), S.trEx + "の直近3か月をコピーしました"); }
   else if (a === "cppart") { closeSheet(); copyJSON(partJSON(S.trPart), S.trPart + "の直近3か月をコピーしました"); }
@@ -1232,26 +1234,36 @@ document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id
 // ---- データの読み込み・書き出し ----
 let incoming = null;
 function openData() {
-  showSheet('<h2>データ</h2><button class="go" data-a="import" style="margin-top:8px">ファイルから読み込む</button><button class="go ghost" data-a="export">ファイルに書き出す</button><button class="go ghost" data-a="artpick">背景の絵を選ぶ</button>' + (localStorage.getItem(ART) ? '<button class="go ghost" data-a="artclear">背景の絵を元に戻す</button>' : ""));
+  showSheet('<h2>データ</h2><button class="go" data-a="import" style="margin-top:8px">ファイルから読み込む</button><button class="go ghost" data-a="export">ファイルに書き出す</button><button class="go ghost" data-a="artpick">背景の絵を選ぶ</button>' + (localStorage.getItem(ART) ? '<button class="go ghost" data-a="artclear">背景の絵を元に戻す</button>' : "") + (standalone() ? "" : '<button class="go ghost" data-a="iconpick">アイコンの絵を選ぶ</button>'));
 }
 // 背景の絵：選んだ画像はこの端末の中だけに持つ（公開の置き場所には入れない）。大きい画像は縮めて PNG で持つ
 const ART = "workout-art";
 function showArt() { const a = localStorage.getItem(ART), el = document.querySelector("#v-home .art"); el.style.backgroundImage = a && a.startsWith("data:image/png;base64,") ? 'url("' + a + '")' : ""; }
-$("artfile").addEventListener("change", e => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  const ng = () => toast("画像を読み込めませんでした", true), rd = new FileReader(), im = new Image();
-  rd.onerror = im.onerror = ng;
-  im.onload = () => {
-    try {
-      const k = Math.min(1, 480 / Math.max(im.width, im.height)), c = document.createElement("canvas");
-      c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
-      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-      localStorage.setItem(ART, c.toDataURL("image/png")); showArt(); closeSheet(); toast("背景の絵を変えました");
-    } catch (_) { ng(); }
-  };
-  rd.onload = () => { im.src = rd.result; };
-  rd.readAsDataURL(f);
-});
+// ホーム画面のアイコン：選んだ画像を、追加する前のページの apple-touch-icon に入れる（この端末の中だけ。公開の置き場所には入れない）
+// アイコンは「ホーム画面に追加」したときに決まるので、アプリとして開いているときはボタンを出さない
+const ICON = "workout-icon", standalone = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+function showIcon() { const v = localStorage.getItem(ICON); document.querySelector('link[rel="apple-touch-icon"]').setAttribute("href", v && v.startsWith("data:image/png;base64,") ? v : "icon.png"); }
+// 画像を選んだら、draw で描いた PNG を端末に持つ
+function pickImage(id, key, draw, after) {
+  $(id).addEventListener("change", e => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    const ng = () => toast("画像を読み込めませんでした", true), rd = new FileReader(), im = new Image();
+    rd.onerror = im.onerror = ng;
+    im.onload = () => { try { const c = document.createElement("canvas"); draw(c, im); localStorage.setItem(key, c.toDataURL("image/png")); closeSheet(); after(); } catch (_) { ng(); } };
+    rd.onload = () => { im.src = rd.result; };
+    rd.readAsDataURL(f);
+  });
+}
+pickImage("artfile", ART, (c, im) => {
+  const k = Math.min(1, 480 / Math.max(im.width, im.height));
+  c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+  c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+}, () => { showArt(); toast("背景の絵を変えました"); });
+// 透明なところは iPhone で黒くなるので白を敷き、角が丸く切られても欠けないように少し余白を取る
+pickImage("iconfile", ICON, (c, im) => {
+  c.width = c.height = 180; const g = c.getContext("2d"), k = 160 / Math.max(im.width, im.height), w = im.width * k, h = im.height * k;
+  g.fillStyle = "#fff"; g.fillRect(0, 0, 180, 180); g.imageSmoothingQuality = "high"; g.drawImage(im, (180 - w) / 2, (180 - h) / 2, w, h);
+}, () => { showIcon(); toast("アイコンの絵を変えました"); });
 $("impfile").addEventListener("change", async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   incoming = parseLog(await f.text());
@@ -1308,6 +1320,7 @@ document.addEventListener("click", () => setTimeout(saveView, 0));
 
 // ---- 初期表示 ----
 showArt();
+showIcon();
 restoreView();
 renderHome();
 if (loadNote) toast(loadNote, true);

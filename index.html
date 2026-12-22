@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>筋トレ記録</title>
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="筋トレ記録">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -363,7 +363,7 @@ const SWATCH = ["#e5383b", "#ff2d55", "#ffbf00", "#c6e000", "#8bd100", "#4cc23a"
 let queued = false;
 function writeLog() {
   queued = false;
-  try { localStorage.setItem(KEY, JSON.stringify(data)); return true; }
+  try { localStorage.setItem(KEY, JSON.stringify(data)); bkChanged(); return true; }
   catch (e) { toast("保存できませんでした", true); return false; }
 }
 function persist() { if (!queued) { queued = true; queueMicrotask(writeLog); } }
@@ -1167,6 +1167,10 @@ document.addEventListener("click", e => {
   else if (a === "importok") doImport();
   else if (a === "export") exportLog();
   else if (a === "artpick") $("artfile").click();
+  else if (a === "bkset") openBk();
+  else if (a === "bkok") saveBk();
+  else if (a === "bknow") sendBk("now");
+  else if (a === "bkoff") { localStorage.removeItem(BK); closeSheet(); toast("自動の控えをやめました"); }
   else if (a === "iconpick") $("iconfile").click();
   else if (a === "artclear") { localStorage.removeItem(ART); showArt(); closeSheet(); toast("背景の絵を元に戻しました"); }
   else if (a === "cpex") { closeSheet(); copyJSON(exJSON(S.trEx), S.trEx + "の直近3か月をコピーしました"); }
@@ -1234,7 +1238,8 @@ document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id
 // ---- データの読み込み・書き出し ----
 let incoming = null;
 function openData() {
-  showSheet('<h2>データ</h2><button class="go" data-a="import" style="margin-top:8px">ファイルから読み込む</button><button class="go ghost" data-a="export">ファイルに書き出す</button><button class="go ghost" data-a="artpick">背景の絵を選ぶ</button>' + (localStorage.getItem(ART) ? '<button class="go ghost" data-a="artclear">背景の絵を元に戻す</button>' : "") + (standalone() ? "" : '<button class="go ghost" data-a="iconpick">アイコンの絵を選ぶ</button>'));
+  const b = getBk();
+  showSheet('<h2>データ</h2>' + (b.url ? '<p class="muted" style="margin:0 0 4px">最後の控え：' + (b.last ? bkTime(b.last) : "まだありません") + (b.err ? "（" + esc(b.err) + "）" : "") + "</p>" : "") + '<button class="go" data-a="import" style="margin-top:8px">ファイルから読み込む</button><button class="go ghost" data-a="export">ファイルに書き出す</button><button class="go ghost" data-a="artpick">背景の絵を選ぶ</button>' + (localStorage.getItem(ART) ? '<button class="go ghost" data-a="artclear">背景の絵を元に戻す</button>' : "") + '<button class="go ghost" data-a="bkset">自動の控え' + (b.url ? "" : "を設定") + "</button>" + (standalone() ? "" : '<button class="go ghost" data-a="iconpick">アイコンの絵を選ぶ</button>'));
 }
 // 背景の絵：選んだ画像はこの端末の中だけに持つ（公開の置き場所には入れない）。大きい画像は縮めて PNG で持つ
 const ART = "workout-art";
@@ -1273,7 +1278,7 @@ $("impfile").addEventListener("change", async e => {
 });
 function doImport() {
   if (!incoming) return;
-  try { localStorage.setItem(KEY + ".before-import", JSON.stringify(data)); localStorage.setItem(KEY, JSON.stringify(incoming)); }
+  try { localStorage.setItem(KEY + ".before-import", JSON.stringify(data)); localStorage.setItem(KEY, JSON.stringify(incoming)); setBk({ dirty: 1 }); }
   catch (e) { toast("読み込めませんでした", true); return; }
   leaving = true; localStorage.removeItem(VIEW); location.reload();
 }
@@ -1284,6 +1289,48 @@ async function exportLog() {
   }
   const u = URL.createObjectURL(file), a = document.createElement("a"); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1e4); closeSheet();
 }
+
+// ---- 自動の控え（自分の Google ドライブへ。受け取り側は Google Apps Script） ----
+// 送り先の URL と合言葉はこの端末の中だけに持つ（コードには書かない）。記録が変わったときだけ送り、続けて記録している間は10分に1回まで。
+// ほかのアプリに移るときは、前から1分以上たっていれば送る。送れなかった分は dirty のまま残り、次に開いたとき・電波が戻ったときに送る
+const BK = "workout-backup", BK_GAP = 6e5, BK_HIDE = 6e4;
+function getBk() { try { return JSON.parse(localStorage.getItem(BK)) || {}; } catch (e) { return {}; } }
+function setBk(o) { const b = Object.assign(getBk(), o); try { localStorage.setItem(BK, JSON.stringify(b)); } catch (e) {} return b; }
+const bkTime = t => { const d = new Date(t); return (d.getMonth() + 1) + "/" + d.getDate() + " " + d.getHours() + ":" + pad(d.getMinutes()); };
+let bkTimer = 0, bkBusy = false, bkRev = 0;
+function bkChanged() { bkRev++; setBk({ dirty: 1 }); bkPlan(); }
+function bkPlan() {
+  const b = getBk(); if (!b.url || !b.dirty || bkTimer) return;
+  bkTimer = setTimeout(() => { bkTimer = 0; sendBk(); }, Math.max(5000, (b.tried || 0) + BK_GAP - Date.now()));
+}
+async function sendBk(why) {
+  const b = getBk(); if (!b.url || bkBusy || (!b.dirty && why !== "now")) return;
+  if (why === "hide" && Date.now() - (b.tried || 0) < BK_HIDE) return;
+  bkBusy = true; const rev = bkRev; let err = "";
+  setBk({ tried: Date.now() });
+  const body = JSON.stringify({ key: b.key, day: today(), data: JSON.stringify(data) }), ac = new AbortController(), tm = setTimeout(() => ac.abort(), 3e4);
+  try {
+    // keepalive：画面を離れても送り切るため（64KB までしか使えないので、大きいときは付けない）
+    const r = await fetch(b.url, { method: "POST", body, signal: ac.signal, credentials: "omit", keepalive: new Blob([body]).size < 6e4 }), j = await r.json();
+    if (!j.ok) err = j.error === "key" ? "合言葉が違います" : "保存できませんでした";
+  } catch (e) { err = navigator.onLine ? "送れませんでした" : "電波がありません"; }
+  clearTimeout(tm); bkBusy = false;
+  if (!getBk().url) return;   // 送っている間にやめた
+  if (err) setBk({ err }); else setBk({ err: "", last: Date.now(), dirty: rev === bkRev ? 0 : 1 });
+  if (why === "now") { closeSheet(); toast(err || "控えを保存しました", !!err); }
+  if (document.visibilityState === "visible") bkPlan();
+}
+function openBk() {
+  const b = getBk();
+  if (b.url) { showSheet('<h2>自動の控え</h2><button class="go" data-a="bknow" style="margin-top:8px">いま控える</button><button class="go ghost" data-a="bkoff">やめる</button>'); return; }
+  showSheet('<h2>自動の控え</h2><div class="addrow" style="margin:10px 0 14px"><input id="bkIn" placeholder="設定コード" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="設定コード"><button data-a="bkok">設定</button></div>');
+}
+function saveBk() {
+  const m = /^(https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec)#([0-9a-f]{64})$/.exec($("bkIn").value.trim());
+  if (!m) { toast("設定コードが正しくありません", true); return; }
+  setBk({ url: m[1], key: m[2], dirty: 1, last: 0, tried: 0, err: "" }); sendBk("now");
+}
+addEventListener("online", () => sendBk());
 
 // ---- 前に見ていた画面から再開する（iPhone が裏の画面を終わらせていても、同じ日なら続きから） ----
 const VIEW_KEYS = ["cur", "ym", "logDate", "part", "ex", "w", "r", "cm", "cl", "ck", "trPart", "trEx", "trLight", "gm", "cg", "setSel"];
@@ -1314,7 +1361,7 @@ function onShow() {
   renderHome();
   if (S.cur === "log" && wasToday) { S.dropTo = null; S.pvOpen = false; closeSheet(); prefill(); renderLog(); }
 }
-document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" ? saveView() : onShow());
+document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" ? (saveView(), sendBk("hide")) : (onShow(), sendBk("hide"), bkPlan()));
 addEventListener("pagehide", saveView);
 document.addEventListener("click", () => setTimeout(saveView, 0));
 
@@ -1324,6 +1371,7 @@ showIcon();
 restoreView();
 renderHome();
 if (loadNote) toast(loadNote, true);
+{ const b = getBk(); if (b.url && b.dirty) { if (!loadNote && b.last && Date.now() - b.last > 3 * 864e5) toast("3日以上、控えができていません", true); sendBk(); } }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // 端末に、記録を消さないよう頼む
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});       // 電波がなくても開けるように
 }

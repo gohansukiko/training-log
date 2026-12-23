@@ -305,7 +305,7 @@ h3.hh > span{font-weight:600}
 function ymd(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 
 // ---- 保存（端末の中の、このアプリ専用の場所） ----
-const KEY = "workout-log", DAY = "workout-log.day-", DAY_KEEP = 7, VIEW = "workout-view";
+const KEY = "workout-log", DAY = "workout-log.day-", DAY_KEEP = 3, VIEW = "workout-view";
 const INITIAL = { version: 1, parts: [
   { name: "胸", color: "#e5383b", exercises: ["ベンチプレス", "マシンインクラインプレス", "ペックフライ"] },
   { name: "背中", color: "#2f7cf6", exercises: [] }
@@ -320,14 +320,24 @@ function validLog(d) {
 }
 const parseLog = t => { try { const d = JSON.parse(t); return validLog(d) ? d : null; } catch (e) { return null; } };
 const dayKeys = () => Object.keys(localStorage).filter(k => k.startsWith(DAY)).sort().reverse();
-let loadNote = "";
+// 端末に書く。いっぱいで書けないときは、古い控えから順に消してやり直す（keep：残す控えの数）
+function putItem(k, v, keep) {
+  for (;;) {
+    try { localStorage.setItem(k, v); return; }
+    catch (e) { const ds = dayKeys().filter(x => x !== k); if (ds.length <= keep) throw e; localStorage.removeItem(ds.pop()); }
+  }
+}
+let loadNote = "", lastRaw = null;   // lastRaw：この画面が最後に読んだ・書いた記録（ほかの画面で変わったかを確かめるため）
 function loadLog() {
-  const raw = localStorage.getItem(KEY);
+  const raw = lastRaw = localStorage.getItem(KEY);
   if (raw === null) return INITIAL;
   const d = parseLog(raw);
   if (d) {
-    // その日の最初の起動で、開く前の中身を控える（新しい7日分だけ残す）
-    try { const k = DAY + ymd(new Date()); if (localStorage.getItem(k) === null) localStorage.setItem(k, raw); dayKeys().slice(DAY_KEEP).forEach(x => localStorage.removeItem(x)); } catch (e) {}
+    // その日の最初の起動で、開く前の中身を控える（新しい3日分だけ残す。先に古いものを消して場所を空ける）
+    try { const k = DAY + ymd(new Date()); const isNew = localStorage.getItem(k) === null; dayKeys().slice(isNew ? DAY_KEEP - 1 : DAY_KEEP).forEach(x => localStorage.removeItem(x)); if (isNew) try { putItem(k, raw, 1); } catch (e) {
+        // 1日分しか入らないときは、残った1つと入れ替える（入らなければ元に戻す）
+        const o = dayKeys()[0], v = o && localStorage.getItem(o); if (o) { localStorage.removeItem(o); try { localStorage.setItem(k, raw); } catch (_) { localStorage.setItem(o, v); } }
+      } } catch (e) {}
     return d;
   }
   // 壊れていたら、その中身は別に残し、いちばん新しい控えで開く
@@ -357,6 +367,15 @@ if (!(data.version >= 2)) {
   data.version = 2;
 }
 if (!data.trash) data.trash = [];   // 削除したもの（7日間は復元できる）
+{ // 手で直したファイルなどで形がおかしい項目は外す（記録には触らない）
+  const obj = o => !!o && typeof o === "object" && !Array.isArray(o), day = s => /^\d{4}-\d\d-\d\d$/.test(s), strs = a => Array.isArray(a) && a.every(x => typeof x === "string");
+  const set = r => obj(r) && day(r.date) && typeof r.exercise === "string" && typeof r.weight === "number" && typeof r.reps === "number";
+  const car = r => obj(r) && day(r.date) && typeof r.exercise === "string" && [r.min, r.level, r.kcal].every(v => typeof v === "number");
+  const recs = a => Array.isArray(a) && a.every(r => set(r) || car(r));
+  data.trash = data.trash.filter(t => obj(t) && day(t.when) && (t.type === "set" ? set(t.record) && (!t.drops || (Array.isArray(t.drops) && t.drops.every(set))) : t.type === "cset" ? car(t.record)
+    : t.type === "ex" ? typeof t.name === "string" && typeof t.part === "string" && recs(t.records) : t.type === "part" && obj(t.part) && typeof t.part.name === "string" && /^#[0-9a-f]{3,8}$/i.test(t.part.color) && strs(t.part.exercises) && recs(t.records)));
+  if (data.fold && !strs(data.fold.ex)) delete data.fold;
+}
 // 有酸素の部位（青緑。種目「リカンベントバイク」がまだどこにもなければ入れておく）
 function cardioPart(name) { return { name, color: "#00a6a6", exercises: data.parts.some(p => p.exercises.includes("リカンベントバイク")) ? [] : ["リカンベントバイク"], cardio: true }; }
 const NEW_PART_COLORS = ["#8bd100", "#af52de", "#ffbf00", "#00a6a6", "#ff2d55", "#5b5fc7", "#32ade6", "#1f9d55"];  // 部位を追加したときの色の順番
@@ -366,7 +385,8 @@ const SWATCH = ["#e5383b", "#ff2d55", "#ffbf00", "#c6e000", "#8bd100", "#4cc23a"
 let queued = false;
 function writeLog() {
   queued = false;
-  try { localStorage.setItem(KEY, JSON.stringify(data)); bkChanged(); return true; }
+  if (isOld()) { reopen(true); return false; }   // もう片方の画面で変わっていたら、上書きせずに読み込み直す
+  try { const t = JSON.stringify(data); putItem(KEY, t, 0); lastRaw = t; bkChanged(); return true; }
   catch (e) { toast("保存できませんでした", true); return false; }
 }
 function persist() { if (!queued) { queued = true; queueMicrotask(writeLog); } }
@@ -383,8 +403,8 @@ const md = s => { const d = parse(s); return (d.getMonth() + 1) + "/" + d.getDat
 const ago = s => { const t = new Date(); t.setHours(0, 0, 0, 0); const n = Math.round((t - parse(s)) / 864e5); return n === 0 ? "今日" : n === 1 ? "昨日" : n + "日前"; };
 const round1 = v => Math.round(v * 10) / 10;   // 小数1桁に丸める
 const newId = n => Date.now().toString(36) + Math.random().toString(36).slice(2, n);   // 記録やゴミ箱の項目に付ける、かぶらない印
-const groupBy = (rs, key) => { const g = {}; rs.forEach(r => (g[r[key]] = g[r[key]] || []).push(r)); return g; };   // 種目ごと・日付ごとにまとめる（出てきた順）
-data.records.concat(data.cardio).forEach(r => { if (!r.id) r.id = newId(6); });   // id のない記録があれば振る（id がないと、セットとドロップの対応や削除ができないため）
+const groupBy = (rs, key) => { const g = Object.create(null); rs.forEach(r => (g[r[key]] = g[r[key]] || []).push(r)); return g; };   // 種目ごと・日付ごとにまとめる（出てきた順）
+{ const seen = new Set(); data.records.concat(data.cardio).forEach(r => { while (!r.id || seen.has(r.id)) r.id = newId(6); seen.add(r.id); }); }   // id のない記録や、同じ id が重なった記録に振る（id がないと、セットとドロップの対応や削除ができないため）
 const storeOf = P => P.cardio ? "cardio" : "records";   // その部位の記録が入っている配列の名前（有酸素は data.cardio、筋トレは data.records）
 const part = name => data.parts.find(p => p.name === name);
 const partOf = ex => data.parts.find(p => p.exercises.includes(ex));
@@ -423,7 +443,7 @@ function prevSess(ex, d, light) {   // 軽めの日は軽めの前回、通常�
   return { date: last, sets, light: isLight(sets[0]) };
 }
 const dot = (p, d) => partLight(d, p) ? '<i class="ltd" style="--c:' + p.color + '"></i>' : '<i' + (p.cardio ? ' class="cd"' : "") + ' style="background:' + p.color + '"></i>';
-let toastTimer; function toast(m, ng, low) { const t = $("toast"); t.innerHTML = '<span class="ti">' + (ng === "wait" ? "…" : ng ? "!" : "✓") + "</span>" + esc(m); t.classList.toggle("ng", ng === true); t.classList.toggle("wait", ng === "wait"); t.classList.toggle("low", !!low); t.classList.add("on"); clearTimeout(toastTimer); if (ng !== "wait") toastTimer = setTimeout(() => t.classList.remove("on"), 1600); }
+let toastTimer; function toast(m, ng, low) { const t = $("toast"); t.innerHTML = '<span class="ti">' + (ng === "wait" ? "…" : ng ? "!" : "✓") + "</span>" + esc(m); t.classList.toggle("ng", ng === true); t.classList.toggle("wait", ng === "wait"); t.classList.toggle("low", !!low); t.classList.add("on"); clearTimeout(toastTimer); if (ng !== "wait") toastTimer = setTimeout(() => t.classList.remove("on"), low ? 4000 : 1600); }
 
 function tint(el, c) { el.style.setProperty("--accent", c); el.style.setProperty("--soft", "color-mix(in srgb," + c + " 13%,var(--bg))"); }
 
@@ -453,7 +473,7 @@ const n0 = new Date();
 const S = {
   cur: null,                                // 開いている画面（null＝ホーム、"log"＝記録、"trend"＝推移）
   ym: [n0.getFullYear(), n0.getMonth()],    // ホームのカレンダーで見ている年・月
-  sheet: null, dOpen: {},                   // 日付の詳細：開いている日付と、セットを展開している種目
+  sheet: null, dOpen: Object.create(null),                   // 日付の詳細：開いている日付と、セットを展開している種目
   // 記録
   logDate: today(), part: null, ex: null,   // 記録している日・部位・種目
   w: "", r: "",                             // 入力欄：重量・回数
@@ -611,10 +631,10 @@ function autoFold(d, ex) {
 // 今日のセットの行：重量・回数・推定1RMの桁を、同じ種目の中でそろえる
 function setRows(list) {
   const sp = specOf(list), rmt = rmTextOf(list);
-  const del = r => '<button class="trash" data-a="del" data-id="' + r.id + '" aria-label="削除">' + TRASH + "</button>";
+  const del = r => '<button class="trash" data-a="del" data-id="' + esc(r.id) + '" aria-label="削除">' + TRASH + "</button>";
   // ドロップは番号を付けず、親セットのすぐ下に並べる（番号の丸から線でつなぐ）
-  return mains(list).map((r, i) => '<div class="set' + (r.id === S.dropTo ? " tgt" : "") + '"><div class="set-in" data-a="eset" data-id="' + r.id + '"><span class="n">' + (i + 1) + "</span><b>" + setText(r, sp, " × ") + '</b><span class="rmv">' + rmt(r) + "</span>" + del(r) + "</div></div>" +
-    list.filter(x => x.dropOf === r.id).map(x => '<div class="set drop"><div class="set-in" data-a="eset" data-id="' + x.id + '"><span class="n dr"></span><b>' + setText(x, sp, " × ") + '</b><span class="rmv">' + rmt(x) + "</span>" + del(x) + "</div></div>").join("")).join("");
+  return mains(list).map((r, i) => '<div class="set' + (r.id === S.dropTo ? " tgt" : "") + '"><div class="set-in" data-a="eset" data-id="' + esc(r.id) + '"><span class="n">' + (i + 1) + "</span><b>" + setText(r, sp, " × ") + '</b><span class="rmv">' + rmt(r) + "</span>" + del(r) + "</div></div>" +
+    list.filter(x => x.dropOf === r.id).map(x => '<div class="set drop"><div class="set-in" data-a="eset" data-id="' + esc(x.id) + '"><span class="n dr"></span><b>' + setText(x, sp, " × ") + '</b><span class="rmv">' + rmt(x) + "</span>" + del(x) + "</div></div>").join("")).join("");
 }
 // 入力欄の重量・回数を1セットとして記録する
 // asDrop のときはドロップ：その日この種目で最後に記録したセット（の親）の続きとして記録する
@@ -688,7 +708,7 @@ function cardioCard(ex, d) {
 // 今日のセットに並べる有酸素のカード
 function cardioCards(d) {
   const rs = cardioOn(d), g = groupBy(rs, "exercise"); if (!rs.length) return "";
-  return Object.keys(g).map(e => '<div class="card setlist" style="padding:12px 16px 4px"><div class="grp"><span>' + esc(e) + "</span></div>" + g[e].map((r, i) => '<div class="set"><div class="set-in" data-a="ecset" data-id="' + r.id + '"><span class="n">' + (i + 1) + "</span><b>" + cardioText(r) + '</b><span class="rmv">' + r.kcal + 'kcal</span><button class="trash" data-a="cdel" data-id="' + r.id + '" aria-label="削除">' + TRASH + "</button></div></div>").join("") + "</div>").join("") +
+  return Object.keys(g).map(e => '<div class="card setlist" style="padding:12px 16px 4px"><div class="grp"><span>' + esc(e) + "</span></div>" + g[e].map((r, i) => '<div class="set"><div class="set-in" data-a="ecset" data-id="' + esc(r.id) + '"><span class="n">' + (i + 1) + "</span><b>" + cardioText(r) + '</b><span class="rmv">' + r.kcal + 'kcal</span><button class="trash" data-a="cdel" data-id="' + esc(r.id) + '" aria-label="削除">' + TRASH + "</button></div></div>").join("") + "</div>").join("") +
     '<div class="ktot">合計 <b>' + kcalOn(d) + "</b>kcal</div>";
 }
 function recCardio() {
@@ -844,7 +864,7 @@ function drawChart(pts, gm, unit) {
     $("growth").innerHTML = growthHTML(pts, i, gm, unit);
   };
   const upd = () => {
-    raf = 0; if (pin != null) return;
+    raf = 0; if (pin != null || !cs.isConnected) return;   // 描き直しで消えたグラフは何もしない
     let i = pts.findIndex((p, k) => x(k) >= cs.scrollLeft + 8); if (i < 0) i = pts.length - 1;
     place(Math.min(i, pts.length - 2));
   };
@@ -901,7 +921,7 @@ function openCopyMenu() {
 // ---- 下から出るシート（日付の詳細／色の設定など） ----
 function showSheet(html) { $("sheet").style.removeProperty("--accent"); $("sheet").style.removeProperty("--soft"); $("sheet").innerHTML = '<div class="grab"></div>' + html; $("sheet").classList.add("on"); $("scrim").classList.add("on"); }
 function openSheet(d) {
-  if (S.sheet !== d) S.dOpen = {};   // 別の日を開いたら、種目は全部閉じた状態から
+  if (S.sheet !== d) S.dOpen = Object.create(null);   // 別の日を開いたら、種目は全部閉じた状態から
   S.sheet = d;
   const rs = onDate(d), g = groupBy(rs, "exercise");
   showSheet("<h2>" + jdate(d) + partsOn(d).map(p => partLight(d, p) ? '<span class="pill lt" style="--pc:' + p.color + ";color:" + p.color + '">' + esc(p.name) + "・軽め</span>" : '<span class="pill" style="background:' + p.color + '">' + esc(p.name) + "</span>").join("") + "</h2>" +
@@ -1102,7 +1122,7 @@ function trashLabel(t) {
 function openTrash() {
   purgeTrash();
   showSheet("<h2>最近削除した項目</h2><p class=\"muted\" style=\"margin:0 0 6px\">" + TRASH_DAYS + "日経過後に完全削除されます</p>" +
-    (data.trash.length ? '<div class="tlist">' + data.trash.map(t => { const [k, l] = trashLabel(t); return '<div class="titem"><div><span class="muted">' + k + "・あと" + (TRASH_DAYS - daysSince(t.when)) + "日</span><b>" + l + '</b></div><button data-a="restore" data-id="' + t.id + '">復元</button></div>'; }).join("") + "</div>" : '<p class="empty">ありません</p>'));
+    (data.trash.length ? '<div class="tlist">' + data.trash.map(t => { const [k, l] = trashLabel(t); return '<div class="titem"><div><span class="muted">' + k + "・あと" + (TRASH_DAYS - daysSince(t.when)) + "日</span><b>" + l + '</b></div><button data-a="restore" data-id="' + esc(t.id) + '">復元</button></div>'; }).join("") + "</div>" : '<p class="empty">ありません</p>'));
 }
 function restore(id) {
   const t = data.trash.find(x => x.id === id); if (!t) return;
@@ -1285,7 +1305,7 @@ $("impfile").addEventListener("change", async e => {
 });
 function doImport() {
   if (!incoming) return;
-  try { localStorage.setItem(KEY + ".before-import", JSON.stringify(data)); localStorage.setItem(KEY, JSON.stringify(incoming)); setBk({ dirty: 1 }); }
+  try { putItem(KEY + ".before-import", JSON.stringify(data), 0); putItem(KEY, JSON.stringify(incoming), 0); setBk({ dirty: 1 }); }
   catch (e) { toast("読み込めませんでした", true); return; }
   leaving = true; localStorage.removeItem(VIEW); location.reload();
 }
@@ -1311,7 +1331,8 @@ function bkPlan() {
   bkTimer = setTimeout(() => { bkTimer = 0; sendBk(); }, Math.max(5000, (b.tried || 0) + BK_GAP - Date.now()));
 }
 async function sendBk(why) {
-  const b = getBk(); if (!b.url) return;
+  const b = getBk(); if (!b.url || leaving) return;
+  if (isOld()) { reopen(); return; }   // 古い記録を送らない（読み込み直したあとに送る）
   // 「ドライブを更新」：返事を待たずにすぐ閉じて「更新しています…」を出す。自動で送っている途中なら、その結果を通知する
   if (why === "now") { bkTell = true; closeSheet(); toast("更新しています…", "wait", true); }
   if (bkBusy || (!b.dirty && why !== "now")) return;
@@ -1352,7 +1373,7 @@ function saveView() {
   try { const v = { day: today() }; VIEW_KEYS.forEach(k => v[k] = S[k]); localStorage.setItem(VIEW, JSON.stringify(v)); } catch (e) {}
 }
 function restoreView() {
-  let v; try { v = JSON.parse(localStorage.getItem(VIEW)); } catch (e) {}
+  let v; try { v = JSON.parse(sessionStorage.getItem(VIEW) || localStorage.getItem(VIEW)); sessionStorage.removeItem(VIEW); } catch (e) {}
   if (!v || v.day !== today()) return;
   if (v.ym) S.ym = v.ym;
   if (v.cur === "log" && part(v.part) && (!v.ex || part(v.part).exercises.includes(v.ex))) {
@@ -1363,16 +1384,27 @@ function restoreView() {
   }
 }
 // 開いたまま日付が変わっていたら、今日の表示を直す
-function onShow() {
-  const t = today(); if (t === shownDay) return;
+// 表示したままのとき（keep）は、入力中の重量・回数を変えない。ドロップの続きの間は、親のセットの日のままにする
+function onShow(keep) {
+  const t = today(); if (t === shownDay || (keep && S.dropTo)) return;
   const old = parse(shownDay), now = new Date();
   if (S.ym[0] === old.getFullYear() && S.ym[1] === old.getMonth()) S.ym = [now.getFullYear(), now.getMonth()];
   const wasToday = S.logDate === shownDay; shownDay = t;
   if (wasToday) S.logDate = t;
   renderHome();
-  if (S.cur === "log" && wasToday) { S.dropTo = null; S.pvOpen = false; closeSheet(); prefill(); renderLog(); }
+  if (S.cur === "log" && wasToday) { S.dropTo = null; S.pvOpen = false; if (!keep) { closeSheet(); prefill(); } renderLog(); }
 }
-document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" ? (saveView(), sendBk("hide")) : (onShow(), sendBk("hide"), bkPlan()));
+// 2つ開いているとき：もう片方で記録が変わったら、この画面は読み込み直して続きから開く（古い記録で上書きしない）
+const isOld = () => { const c = localStorage.getItem(KEY); return c !== null && c !== lastRaw && !queued; };
+const reopen = tell => { if (leaving) return; if (tell) try { sessionStorage.setItem("workout-again", "1"); } catch (_) {} saveView(); try { sessionStorage.setItem(VIEW, localStorage.getItem(VIEW)); } catch (_) {} leaving = true; location.reload(); };   // 見ていた画面は、もう片方と混ざらないよう sessionStorage にも持つ
+addEventListener("storage", e => { if (e.key === KEY && isOld()) reopen(); });
+// 押した瞬間：もう片方で変わっていたら読み込み直す（その1回の操作は行わない）。日付が変わっていたら今日に直してから行う
+document.addEventListener("click", e => {
+  if (leaving || isOld()) { e.stopImmediatePropagation(); e.preventDefault(); reopen(true); return; }
+  if (!e.target.closest("input,label")) onShow(true);
+}, true);
+document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" ? (saveView(), sendBk("hide")) : isOld() ? reopen() : (onShow(), sendBk("hide"), bkPlan()));
+setInterval(() => { const f = document.activeElement; if (document.visibilityState === "visible" && !leaving && !S.edit && !(f && f.tagName === "INPUT")) onShow(true); }, 3e4);   // 表示したまま0時を過ぎたとき
 addEventListener("pagehide", saveView);
 document.addEventListener("click", () => setTimeout(saveView, 0));
 
@@ -1382,6 +1414,7 @@ showIcon();
 restoreView();
 renderHome();
 if (loadNote) toast(loadNote, true);
+if (sessionStorage.getItem("workout-again")) { sessionStorage.removeItem("workout-again"); toast("記録を読み直しました。もう一度押してください", true, true); }
 { const b = getBk(); if (b.url && b.dirty) { if (!loadNote && b.last && Date.now() - b.last > 3 * 864e5) toast("3日以上、ドライブを更新できていません", true); sendBk(); } }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // 端末に、記録を消さないよう頼む
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});       // 電波がなくても開けるように

@@ -149,6 +149,7 @@ input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text}
 .ref .more.mt{padding:0 8px}
 .stp{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;align-items:center;gap:8px;margin:12px 0}
 .stp button{width:56px;height:56px;border-radius:28px;background:var(--soft);color:var(--accent);font-size:28px;font-weight:600;transition:transform .1s}
+.stp button{touch-action:manipulation;-webkit-touch-callout:none}
 .stp button:active{transform:scale(.9)}
 .stp label{display:flex;justify-content:center;align-items:flex-end;gap:3px}
 .stp input{border:0;max-width:100%;background:none;text-align:center;font-size:42px;font-weight:800;font-variant-numeric:tabular-nums;padding:0;-moz-appearance:textfield;outline:none}
@@ -1168,6 +1169,37 @@ gesture($("sheet"), {
   end: (s, dx, dy, vel) => { s.classList.remove("drag"); s.style.transform = ""; if (dy > 80 || vel > .5) closeSheet(); }
 });
 
+// ---- −／＋ ----
+function stepBy(b) {
+  const f = b.dataset.f, g = f.charAt(0) === "e" ? f.slice(1) : f, dir = +b.dataset.d, cur = parseFloat(S[f]) || 0; let x = cur + dir * (g === "w" ? 2.5 : g === "cm" ? 5 : g === "ck" ? 10 : 1);   // g：編集用の欄（ew など）も記録用と同じきざみにする
+  // 重量は小数2桁まで残す（66.25 など）。時間は5分きざみの数字に合わせ、−では5分より下げない（手入力した5分未満はそのまま）
+  if (g === "cm") { x = dir > 0 ? Math.floor(cur / 5) * 5 + 5 : Math.ceil(cur / 5) * 5 - 5; if (x < 5) x = Math.min(cur, 5); }
+  x = Math.max(g === "w" || g === "ck" ? 0 : 1, Math.round(x * 100) / 100); S[f] = x; $("in-" + f).value = x; $("in-" + f).style.width = fitW(x);
+}
+// 長押し：0.4秒押し続けると、離すまで連続で変わる（だんだん速くなる）。短く押したときは、これまでどおりクリックで1つ変わる
+{
+  let h = null, eat = false;   // h：押している間の状態。eat：マウスで長押しを終えたあとのクリックを1回だけ捨てる
+  const stop = () => { if (h) clearTimeout(h.timer); h = null; };
+  const tick = () => {
+    if (!h.b.isConnected) { stop(); return; }   // 押している間に描き直された
+    h.on = true; stepBy(h.b);
+    h.timer = setTimeout(tick, h.gap); h.gap = Math.max(50, h.gap * .93);
+  };
+  const begin = (t, x, y) => { stop(); eat = false; const b = t.closest && t.closest('[data-a="step"]'); if (b) h = { b, x, y, gap: 130, on: false, timer: setTimeout(tick, 400) }; };
+  // 変わり始める前に指が動いたらスワイプ・スクロールとみなしてやめる。変わり始めたあとは、指がずれても画面を動かさない
+  const move = (x, y, e) => { if (!h) return; if (h.on) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); } else if (Math.abs(x - h.x) > 8 || Math.abs(y - h.y) > 8) stop(); };
+  const o = { capture: true, passive: false };
+  document.addEventListener("touchstart", e => { if (e.touches.length > 1) stop(); else begin(e.target, e.touches[0].clientX, e.touches[0].clientY); }, { capture: true, passive: true });
+  document.addEventListener("touchmove", e => move(e.touches[0].clientX, e.touches[0].clientY, e), o);
+  document.addEventListener("touchend", e => { if (h && h.on && e.cancelable) e.preventDefault(); stop(); }, o);   // 離したときのクリックで、もう1つ変わらないようにする
+  document.addEventListener("touchcancel", stop, true);
+  document.addEventListener("mousedown", e => { if (!e.button) begin(e.target, e.clientX, e.clientY); }, true);
+  document.addEventListener("mousemove", e => move(e.clientX, e.clientY, e), true);
+  document.addEventListener("mouseup", () => { eat = !!(h && h.on); stop(); }, true);
+  document.addEventListener("click", e => { if (eat) { eat = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  document.addEventListener("visibilitychange", stop); addEventListener("blur", stop);
+}
+
 // ---- タップ操作 ----
 document.addEventListener("click", e => { if (performance.now() - lastDrag < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
 document.addEventListener("click", e => {
@@ -1220,12 +1252,7 @@ document.addEventListener("click", e => {
     if (ex === S.ex) { S.pvOpen = false; if (!onDate(S.logDate, ex).length) prefill(); }
     persist(); renderLog();
   }
-  else if (a === "step") {
-    const f = b.dataset.f, g = f.charAt(0) === "e" ? f.slice(1) : f, dir = +b.dataset.d, cur = parseFloat(S[f]) || 0; let x = cur + dir * (g === "w" ? 2.5 : g === "cm" ? 5 : g === "ck" ? 10 : 1);   // g：編集用の欄（ew など）も記録用と同じきざみにする
-    // 重量は小数2桁まで残す（66.25 など）。時間は5分きざみの数字に合わせ、−では5分より下げない（手入力した5分未満はそのまま）
-    if (g === "cm") { x = dir > 0 ? Math.floor(cur / 5) * 5 + 5 : Math.ceil(cur / 5) * 5 - 5; if (x < 5) x = Math.min(cur, 5); }
-    x = Math.max(g === "w" || g === "ck" ? 0 : 1, Math.round(x * 100) / 100); S[f] = x; $("in-" + f).value = x; $("in-" + f).style.width = fitW(x);
-  }
+  else if (a === "step") stepBy(b);
   else if (a === "rec") rec(false);
   else if (a === "recdrop") rec(true);
   else if (a === "droptog") { if (S.dropTo) S.dropTo = null; else { const ts = onDate(S.logDate, S.ex), l = ts[ts.length - 1]; if (l) S.dropTo = l.dropOf || l.id; } renderLog(); }

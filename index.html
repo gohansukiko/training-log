@@ -270,6 +270,7 @@ h3.hh > span{font-weight:600}
 .sheet{position:absolute;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-radius:22px 22px 0 0;padding:8px 18px calc(22px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);max-height:85%;overflow-y:auto;overscroll-behavior:contain}
 .sheet.on{transform:none}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
+.shead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.shead h2{min-width:0}.shead .cpy{flex:none}
 .sheet h2{margin:0 0 6px;font-size:21px}
 .pill{display:inline-block;font-size:12px;font-weight:700;color:#fff;padding:2px 10px;border-radius:10px;margin-left:6px;vertical-align:3px}
 .pill.lt{color:var(--pc)}
@@ -884,18 +885,22 @@ function drawChart(pts, gm, unit) {
 const NOTE = "筋トレの記録です。重量はkg。light が true の日は意図的に軽めにした日です（通常の日と分けて見てください）。セットは行った順です。drops はそのセットから重量を落として続けたドロップセットです。有酸素は sessions に、時間（minutes：分）・負荷レベル（level）・消費カロリー（kcal：マシン表示の値）を入れています。";
 // セットをJSONに：ドロップは親セットの drops にまとめる
 const setsJSON = rs => mains(rs).map(m => { const o = { weight: m.weight, reps: m.reps }, dr = rs.filter(x => x.dropOf === m.id); if (dr.length) o.drops = dr.map(x => ({ weight: x.weight, reps: x.reps })); return o; });
+// 1日の記録：部位 → 種目 → セット
+const dayParts = d => ({
+  date: d,
+  parts: partsOn(d).map(p => ({
+    part: p.name,
+    exercises: p.cardio ? p.exercises.filter(e => cardioOn(d, e).length).map(e => ({ name: e, sessions: cardioOn(d, e).map(cardioJSON) })) : p.exercises.filter(e => onDate(d, e).length).map(e => ({ name: e, light: isLightEx(d, e), sets: setsJSON(onDate(d, e)) }))
+  }))
+});
+// 1日分のコピー（カレンダーの日付の詳細）
+const dayJSON = d => ({ note: NOTE, range: jdate(d), days: [dayParts(d)] });
 // 月の記録（ホーム）：日付 → 部位 → 種目 → セット
 function monthJSON(y, m) {
   const pre = y + "-" + pad(m + 1) + "-", days = [...new Set(data.records.concat(data.cardio).filter(r => r.date.startsWith(pre)).map(r => r.date))].sort();
   return {
     note: NOTE, range: y + "年" + (m + 1) + "月",
-    days: days.map(d => ({
-      date: d,
-      parts: partsOn(d).map(p => ({
-        part: p.name,
-        exercises: p.cardio ? p.exercises.filter(e => cardioOn(d, e).length).map(e => ({ name: e, sessions: cardioOn(d, e).map(cardioJSON) })) : p.exercises.filter(e => onDate(d, e).length).map(e => ({ name: e, light: isLightEx(d, e), sets: setsJSON(onDate(d, e)) }))
-      }))
-    }))
+    days: days.map(dayParts)
   };
 }
 // 種目の記録（推移）：種目 → 日付 → セット
@@ -925,7 +930,7 @@ function openSheet(d) {
   if (S.sheet !== d) S.dOpen = Object.create(null);   // 別の日を開いたら、種目は全部閉じた状態から
   S.sheet = d;
   const rs = onDate(d), g = groupBy(rs, "exercise");
-  showSheet("<h2>" + jdate(d) + partsOn(d).map(p => partLight(d, p) ? '<span class="pill lt" style="--pc:' + p.color + ";color:" + p.color + '">' + esc(p.name) + "・軽め</span>" : '<span class="pill" style="background:' + p.color + '">' + esc(p.name) + "</span>").join("") + "</h2>" +
+  showSheet('<div class="shead"><h2>' + jdate(d) + partsOn(d).map(p => partLight(d, p) ? '<span class="pill lt" style="--pc:' + p.color + ";color:" + p.color + '">' + esc(p.name) + "・軽め</span>" : '<span class="pill" style="background:' + p.color + '">' + esc(p.name) + "</span>").join("") + "</h2>" + (rs.length || cardioOn(d).length ? '<button class="cpy" data-a="cpday" aria-label="この日の記録をコピー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>コピー</button>' : "") + "</div>" +
     (rs.length ? '<div style="margin-bottom:10px">' + Object.keys(g).map(e => { const sp = specOf(g[e]);
       const op = !!S.dOpen[e];
       return '<div class="drow' + (op ? " open" : "") + '" data-a="dex" data-v="' + esc(e) + '"><b>' + esc(e) + '</b><span class="dright"><span class="muted">' + mains(g[e]).length + "セット" + (g[e].length > mains(g[e]).length ? "＋ドロップ" + (g[e].length - mains(g[e]).length) : "") + '<i class="chev">›</i></span>' +
@@ -1216,6 +1221,7 @@ document.addEventListener("click", e => {
   else if (a === "day") openSheet(b.dataset.d);
   else if (a === "scrim") closeSheet();
   else if (a === "cpmonth") { const o = monthJSON(S.ym[0], S.ym[1]); o.days.length ? copyJSON(o, (S.ym[1] + 1) + "月の記録をコピーしました（" + o.days.length + "日分）") : toast("この月の記録はありません", true); }
+  else if (a === "cpday") copyJSON(dayJSON(S.sheet), md(S.sheet) + "の記録をコピーしました");
   else if (a === "cpmenu") openCopyMenu();
   else if (a === "datamenu") openData();
   else if (a === "import") $("impfile").click();

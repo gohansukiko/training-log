@@ -1,5 +1,5 @@
 // 筋トレ記録：電波がなくても開けるように、画面のファイルを端末に持っておく（記録はここでは扱わない）
-const CACHE = "workout-57cfa795f0", FILES = ["./", "manifest.json", "icon.png"];
+const CACHE = "workout-42b7825f91", FILES = ["./", "manifest.json", "icon.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("workout-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
